@@ -6,6 +6,7 @@
 #include "game/GameHooks.h"
 #include "mods/CpsCounter.h"
 #include "mods/FpsCounter.h"
+#include "mods/Fullbright.h"
 #include "mods/Keystrokes.h"
 #include "mods/Zoom.h"
 
@@ -20,6 +21,7 @@ namespace bc::mods
             list.push_back(std::make_unique<Keystrokes>());
             list.push_back(std::make_unique<CpsCounter>());
             list.push_back(std::make_unique<FpsCounter>());
+            list.push_back(std::make_unique<Fullbright>());
             list.push_back(std::make_unique<Zoom>());
             return list;
         }
