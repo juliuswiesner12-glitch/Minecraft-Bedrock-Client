@@ -56,8 +56,12 @@ namespace bc::mods
     void ModManager::OnFrameStart(const render::FrameContext& frame)
     {
         for (auto& mod : m_mods)
+        {
             if (mod->enabled)
                 mod->OnFrameStart(frame);
+            else
+                mod->OnDisabledFrame();
+        }
     }
 
     void ModManager::OnRender()

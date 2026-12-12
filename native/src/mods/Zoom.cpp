@@ -1,104 +1,75 @@
 #include "mods/Zoom.h"
 
 #include "core/State.h"
+#include "game/GameHooks.h"
 #include "hooks/InputHook.h"
-#include "ui/KeyNames.h"
-
-#include <imgui_impl_dx11.h>
+#include "ui/Style.h"
+#include "ui/Widgets.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <format>
 
 namespace bc::mods
 {
     namespace
     {
-        // Manche Bildformate sind "typlos" und lassen sich so nicht direkt lesen.
-        DXGI_FORMAT ReadableFormat(DXGI_FORMAT format)
-        {
-            switch (format)
-            {
-            case DXGI_FORMAT_R8G8B8A8_TYPELESS: return DXGI_FORMAT_R8G8B8A8_UNORM;
-            case DXGI_FORMAT_B8G8R8A8_TYPELESS: return DXGI_FORMAT_B8G8R8A8_UNORM;
-            case DXGI_FORMAT_R10G10B10A2_TYPELESS: return DXGI_FORMAT_R10G10B10A2_UNORM;
-            case DXGI_FORMAT_R16G16B16A16_TYPELESS: return DXGI_FORMAT_R16G16B16A16_FLOAT;
-            default: return format;
-            }
-        }
+        constexpr const char* kFovSignature = "LevelRendererPlayer::getFov";
 
-        // Das Spielbild hat oft einen Alpha-Wert von 0 ("durchsichtig"). ImGui würde
-        // es dann unsichtbar zeichnen. Deshalb schalten wir für unser Bild das
-        // Überblenden kurz aus und danach wieder ein.
-        ID3D11BlendState* g_opaqueBlend = nullptr;
+        // ------------------------------------------------------------------
+        // Hook auf LevelRendererPlayer::getFov
+        //
+        // Minecraft fragt mehrmals pro Bild "wie groß ist das Sichtfeld?".
+        // Wir rufen das Original auf und teilen das Ergebnis durch die
+        // Zoom-Stärke. Läuft im Zeichen-Thread von Minecraft, deshalb nur atomics.
+        // ------------------------------------------------------------------
+        using GetFovFn = float (*)(void*, float, void*, void*);
+        GetFovFn g_originalGetFov = nullptr;
 
-        void SetOpaqueBlend(const ImDrawList*, const ImDrawCmd*)
+        std::atomic<bool> g_fovUsable{false}; // Hook gesetzt und bisher plausibel
+        std::atomic<float> g_fovDivisor{1.0f};
+        std::atomic<int> g_badValues{0};
+
+        float GetFovDetour(void* self, float partialTicks, void* a3, void* a4)
         {
-            auto* state = static_cast<ImGui_ImplDX11_RenderState*>(ImGui::GetPlatformIO().Renderer_RenderState);
-            if (!state)
-                return;
-            if (!g_opaqueBlend)
+            const float fov = g_originalGetFov(self, partialTicks, a3, a4);
+            if (!g_fovUsable.load(std::memory_order_relaxed))
+                return fov;
+
+            // Ein Sichtfeld liegt zwischen ein paar und 180 Grad. Alles andere heißt:
+            // Wir haben die falsche Funktion erwischt. Dann nichts mehr verändern.
+            if (!(fov > 1.0f && fov < 180.0f))
             {
-                D3D11_BLEND_DESC desc{};
-                desc.RenderTarget[0].BlendEnable = FALSE;
-                desc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
-                state->Device->CreateBlendState(&desc, &g_opaqueBlend);
+                if (g_badValues.fetch_add(1) + 1 >= 5)
+                {
+                    g_fovUsable = false;
+                    game::Disable(kFovSignature, std::format("unplausibles Sichtfeld ({}). Zoom nutzt jetzt die Lupe.", fov));
+                }
+                return fov;
             }
-            const float factor[4] = {0, 0, 0, 0};
-            state->DeviceContext->OMSetBlendState(g_opaqueBlend, factor, 0xFFFFFFFF);
+            g_badValues = 0;
+            game::ReportHealthy();
+
+            const float divisor = g_fovDivisor.load(std::memory_order_relaxed);
+            return divisor > 1.001f ? fov / divisor : fov;
         }
     }
 
-    Zoom::~Zoom() { ReleaseTexture(); }
-
-    void Zoom::ReleaseTexture()
+    void Zoom::InstallHooks()
     {
-        if (m_view) m_view->Release();
-        if (m_texture) m_texture->Release();
-        m_view = nullptr;
-        m_texture = nullptr;
-        m_width = m_height = 0;
+        if (game::CreateHook(kFovSignature, "Echter Zoom (FOV)", reinterpret_cast<void*>(&GetFovDetour),
+                             reinterpret_cast<void**>(&g_originalGetFov)))
+            g_fovUsable = true;
     }
 
-    bool Zoom::EnsureTexture(const render::FrameContext& frame)
+    bool Zoom::UsesFov() const { return m_mode == Automatic && g_fovUsable.load(); }
+
+    void Zoom::OnDisabledFrame()
     {
-        if (m_texture && m_width == frame.width && m_height == frame.height && m_format == frame.format &&
-            m_device == frame.device)
-            return true;
-
-        ReleaseTexture();
-        if (g_opaqueBlend)
-        {
-            g_opaqueBlend->Release(); // gehört evtl. zum alten Gerät
-            g_opaqueBlend = nullptr;
-        }
-
-        D3D11_TEXTURE2D_DESC desc{};
-        desc.Width = frame.width;
-        desc.Height = frame.height;
-        desc.MipLevels = 1;
-        desc.ArraySize = 1;
-        desc.Format = frame.format;
-        desc.SampleDesc.Count = 1;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        if (FAILED(frame.device->CreateTexture2D(&desc, nullptr, &m_texture)))
-            return false;
-
-        D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc{};
-        viewDesc.Format = ReadableFormat(frame.format);
-        viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
-        viewDesc.Texture2D.MipLevels = 1;
-        if (FAILED(frame.device->CreateShaderResourceView(m_texture, &viewDesc, &m_view)))
-        {
-            ReleaseTexture();
-            return false;
-        }
-
-        m_width = frame.width;
-        m_height = frame.height;
-        m_format = frame.format;
-        m_device = frame.device;
-        return true;
+        g_fovDivisor = 1.0f;
+        m_current = 1.0f;
+        m_hasImage = false;
     }
 
     void Zoom::OnFrameStart(const render::FrameContext& frame)
@@ -120,7 +91,16 @@ namespace bc::mods
             m_current = target;
 
         m_hasImage = false;
-        if (m_current < 1.01f || !EnsureTexture(frame))
+
+        if (UsesFov())
+        {
+            g_fovDivisor = m_current < 1.01f ? 1.0f : m_current;
+            return;
+        }
+        g_fovDivisor = 1.0f;
+
+        // --- Lupe ---
+        if (m_current < 1.01f)
             return;
 
         // Ausschnitt in der Bildmitte, 1/Stärke so groß wie das Bild.
@@ -133,7 +113,8 @@ namespace bc::mods
         box.bottom = box.top + regionHeight;
         box.back = 1;
 
-        frame.context->CopySubresourceRegion(m_texture, 0, 0, 0, 0, frame.backBuffer, 0, &box);
+        if (!m_copy.Capture(frame, &box))
+            return;
         m_uvX = static_cast<float>(regionWidth) / frame.width;
         m_uvY = static_cast<float>(regionHeight) / frame.height;
         m_hasImage = true;
@@ -141,44 +122,27 @@ namespace bc::mods
 
     void Zoom::OnRender()
     {
-        if (!m_hasImage)
-            return;
-
-        // Hintergrund-Ebene: liegt unter allen anderen Overlays und dem Menü.
-        ImDrawList* draw = ImGui::GetBackgroundDrawList();
-        const ImVec2 size = ImGui::GetIO().DisplaySize;
-        draw->AddCallback(&SetOpaqueBlend, nullptr);
-        draw->AddImage(ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(m_view))), ImVec2(0, 0),
-                       size, ImVec2(0, 0), ImVec2(m_uvX, m_uvY));
-        draw->AddCallback(ImGui::GetPlatformIO().DrawCallback_ResetRenderState, nullptr);
+        if (m_hasImage)
+            render::DrawGameImage(m_copy.Texture(), ImVec2(m_uvX, m_uvY));
     }
 
     void Zoom::OnSettings()
     {
         ImGui::SliderFloat("Stärke", &m_factor, 1.5f, 15.0f, "%.1fx");
         ImGui::Checkbox("Weich zoomen", &m_smooth);
+        ui::KeybindButton("zoomkey", &m_key);
 
-        ImGui::Text("Taste: %s", ui::KeyName(m_key).c_str());
-        ImGui::SameLine();
-        if (m_waitingForKey)
-        {
-            ImGui::TextDisabled("Drücke eine Taste …");
-            for (int key = 0x08; key <= 0xFE; ++key)
-            {
-                if (key == VK_LBUTTON || key == VK_RBUTTON || key == VK_ESCAPE || key == State().menuKey)
-                    continue;
-                if (GetAsyncKeyState(key) & 0x8000)
-                {
-                    m_key = key;
-                    m_waitingForKey = false;
-                    break;
-                }
-            }
-        }
-        else if (ImGui::SmallButton("Ändern##zoomkey"))
-        {
-            m_waitingForKey = true;
-        }
+        ImGui::Spacing();
+        const char* modes[] = {"Automatisch (echter Zoom, wenn möglich)", "Immer Lupe"};
+        ImGui::SetNextItemWidth(320.0f);
+        ImGui::Combo("Art", &m_mode, modes, 2);
+
+        if (UsesFov())
+            ImGui::TextColored(ui::Accent(), "Aktiv: echter Zoom über das Sichtfeld.");
+        else if (m_mode == Automatic)
+            ImGui::TextDisabled("Aktiv: Lupe. Echter Zoom ist für diese Minecraft-Version nicht verfügbar\n(Details: Allgemein > Status).");
+        else
+            ImGui::TextDisabled("Aktiv: Lupe.");
     }
 
     void Zoom::Load(const Config& config)
@@ -187,6 +151,7 @@ namespace bc::mods
         m_key = config.GetInt(Key("key"), 'C');
         m_factor = std::clamp(config.GetFloat(Key("factor"), 4.0f), 1.5f, 15.0f);
         m_smooth = config.GetBool(Key("smooth"), true);
+        m_mode = std::clamp(config.GetInt(Key("mode"), Automatic), 0, 1);
     }
 
     void Zoom::Save(Config& config) const
@@ -195,5 +160,6 @@ namespace bc::mods
         config.SetInt(Key("key"), m_key);
         config.SetFloat(Key("factor"), m_factor);
         config.SetBool(Key("smooth"), m_smooth);
+        config.SetInt(Key("mode"), m_mode);
     }
 }

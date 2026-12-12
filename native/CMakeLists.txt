@@ -79,6 +79,7 @@ add_library(BedrockClientMods SHARED
     src/mods/Keystrokes.cpp
     src/mods/FpsCounter.cpp
     src/mods/Zoom.cpp
+    src/render/GameImage.cpp
     src/ui/ModMenu.cpp
     src/ui/Style.cpp
     src/ui/Widgets.cpp)

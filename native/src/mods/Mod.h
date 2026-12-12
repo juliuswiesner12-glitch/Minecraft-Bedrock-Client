@@ -50,6 +50,10 @@ namespace bc::mods
         // Vor dem ImGui-Frame, mit Zugriff auf die Grafik. Nur bei aktivem Mod.
         virtual void OnFrameStart(const render::FrameContext&) {}
 
+        // Wie OnFrameStart, aber nur bei AUSgeschaltetem Mod. Zum Zurücksetzen von
+        // Werten, die sonst nach dem Ausschalten "hängen bleiben" würden.
+        virtual void OnDisabledFrame() {}
+
         // Overlay zeichnen (ImGui). Nur bei aktivem Mod.
         virtual void OnRender() {}
 
