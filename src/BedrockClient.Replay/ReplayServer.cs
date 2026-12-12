@@ -98,6 +98,10 @@ public sealed class ReplayServer : IDisposable
         _thread = new Thread(Run) { IsBackground = true, Name = "Kairo Replay-Server" };
         _thread.Start();
         Write($"Replay-Server läuft auf 127.0.0.1:{Port}. {_script.Entries.Count} Pakete, {_script.Duration.TotalSeconds:0} s.");
+        if (_script.SpectatorSummary is { } spectator)
+        {
+            Write(spectator);
+        }
     }
 
     /// <summary>Beendet den Server (meldet ein verbundenes Spiel vorher ab).</summary>
@@ -232,10 +236,11 @@ public sealed class ReplayServer : IDisposable
             case RakNetIds.UnconnectedPingOpenConnections:
                 {
                     var pingTime = reader.I64BE();
-                    if (_pingedFrom.Add(from.ToString()))
+                    if (_pingedFrom.Add("ping"))
                     {
-                        // Nur einmal pro Absender: zeigt, dass Minecraft den Server überhaupt erreicht (Serverliste).
-                        Write($"Serverliste: Minecraft fragt nach dem Server ({from}). Der Server ist also erreichbar.");
+                        // Nur beim ersten Mal: zeigt, dass der Server erreichbar ist. Die NetherNet-Brücke fragt alle
+                        // 5 Sekunden (jedes Mal von einem anderen Port), das würde das Protokoll nur füllen.
+                        Write($"Serverliste: erste Anfrage nach dem Server ({from}). Der Server ist erreichbar.");
                     }
                     var pong = new ByteWriter(128);
                     pong.U8(RakNetIds.UnconnectedPong);

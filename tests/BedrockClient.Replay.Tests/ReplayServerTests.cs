@@ -103,7 +103,7 @@ public class ReplayServerTests
 
     private static ReplayServer StartServer(CaptureBuilder capture)
     {
-        var script = ReplayScript.FromCapture(RawCapture.Parse(capture.ToArray()));
+        var script = ReplayScript.FromCapture(RawCapture.Parse(capture.ToArray()), spectator: false);
         var server = new ReplayServer(script, new ReplayServerOptions { Port = 0 });
         server.Start();
         return server;

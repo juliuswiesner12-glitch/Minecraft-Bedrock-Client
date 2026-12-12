@@ -58,6 +58,46 @@ internal sealed class ByteReader(ReadOnlyMemory<byte> data)
         throw new ProtocolException("VarInt ist länger als 5 Bytes.");
     }
 
+    public long I64LE() => BinaryPrimitives.ReadInt64LittleEndian(Take(8));
+
+    public float F32LE() => BinaryPrimitives.ReadSingleLittleEndian(Take(4));
+
+    /// <summary>Vorzeichenlose VarInt mit höchstens 10 Bytes (64 Bit), z. B. Laufzeit-Nummern von Figuren.</summary>
+    public ulong VarUInt64()
+    {
+        ulong value = 0;
+        for (var shift = 0; shift < 70; shift += 7)
+        {
+            var b = U8();
+            value |= (ulong)(b & 0x7F) << shift;
+            if ((b & 0x80) == 0)
+            {
+                return value;
+            }
+        }
+        throw new ProtocolException("VarLong ist länger als 10 Bytes.");
+    }
+
+    /// <summary>VarInt mit Vorzeichen ("ZigZag": 0, -1, 1, -2, ... werden zu 0, 1, 2, 3, ...).</summary>
+    public int VarInt32()
+    {
+        var raw = VarUInt32();
+        return (int)(raw >> 1) ^ -(int)(raw & 1);
+    }
+
+    /// <summary>64-Bit-VarInt mit Vorzeichen (ZigZag), z. B. eindeutige Nummern von Figuren.</summary>
+    public long VarInt64()
+    {
+        var raw = VarUInt64();
+        return (long)(raw >> 1) ^ -(long)(raw & 1);
+    }
+
+    /// <summary>Minecraft-Zeichenkette bzw. Byte-Folge: Länge als VarInt, dann die Bytes.</summary>
+    public ReadOnlyMemory<byte> LengthPrefixed() => Slice(checked((int)VarUInt32()));
+
+    /// <summary>Minecraft-Zeichenkette als Text (UTF-8).</summary>
+    public string String() => System.Text.Encoding.UTF8.GetString(LengthPrefixed().Span);
+
     /// <summary>Die nächsten <paramref name="count"/> Bytes als eigener Speicherbereich (ohne Kopie).</summary>
     public ReadOnlyMemory<byte> Slice(int count)
     {

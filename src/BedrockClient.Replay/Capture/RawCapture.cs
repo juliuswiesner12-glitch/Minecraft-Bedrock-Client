@@ -20,12 +20,17 @@ public sealed record CapturedPacket(uint TimeMs, byte Receiver, int Id, ReadOnly
 /// je Paket: u32 Millisekunden, u8 Empfänger, u16 Paketnummer, u32 Länge, Inhalt
 /// </code>
 /// Im Einzelspieler gibt es zwei Empfänger: das Spiel selbst ("Client") und den eingebauten Server.
-/// Abgespielt werden nur die Pakete, die das Spiel empfangen hat; die anderen (vom Spiel gesendet)
-/// zeigen uns, wann das Spiel worauf gewartet hat.
+/// Auf einem fremden Server gibt es nur das Spiel als Empfänger. Was das Spiel dort SENDET, steht mit der
+/// Empfänger-Nummer <see cref="SentByGameReceiver"/> in der Datei (ab Replay-Schritt 3).
+/// Abgespielt werden nur die Pakete, die das Spiel empfangen hat. Die gesendeten zeigen uns, wann das Spiel
+/// worauf gewartet hat und wie sich der Spieler bewegt hat.
 /// </remarks>
 public sealed class RawCapture
 {
     public const uint SupportedVersion = 1;
+
+    /// <summary>Empfänger-Nummer für Pakete, die das Spiel an einen fremden Server gesendet hat.</summary>
+    public const byte SentByGameReceiver = 0x80;
 
     private RawCapture(IReadOnlyList<CapturedPacket> packets, byte? clientReceiver, bool truncated)
     {
@@ -40,6 +45,19 @@ public sealed class RawCapture
     /// <summary>Nummer des Empfängers, der das Spiel selbst ist. <c>null</c>, wenn keiner erkennbar ist.</summary>
     public byte? ClientReceiver { get; }
 
+    /// <summary>
+    /// Hat das Spiel dieses Paket gesendet? Auf Servern stehen solche Pakete unter <see cref="SentByGameReceiver"/>,
+    /// im Einzelspieler beim eingebauten Server (jeder Empfänger außer dem Spiel).
+    /// </summary>
+    public bool IsSentByGame(CapturedPacket packet) => HasServerSentPackets
+        ? packet.Receiver == SentByGameReceiver
+        : packet.Receiver != ClientReceiver;
+
+    /// <summary>Enthält die Aufnahme gesendete Pakete von einer Server-Verbindung (<see cref="SentByGameReceiver"/>)?</summary>
+    public bool HasServerSentPackets => _hasServerSent ??= Packets.Any(p => p.Receiver == SentByGameReceiver);
+
+    private bool? _hasServerSent;
+
     /// <summary>Das letzte Paket war abgeschnitten (z. B. Minecraft während der Aufnahme beendet). Es fehlt.</summary>
     public bool WasTruncated { get; }
 
@@ -53,7 +71,7 @@ public sealed class RawCapture
         {
             foreach (var packet in Packets)
             {
-                if (packet.Receiver != ClientReceiver
+                if (IsSentByGame(packet)
                     && packet.Id is PacketIds.RequestNetworkSettings or PacketIds.Login
                     && packet.Body.Length >= 4)
                 {
@@ -121,7 +139,7 @@ public sealed class RawCapture
         var scores = new Dictionary<byte, int>();
         foreach (var packet in packets)
         {
-            if (PacketIds.ClientboundOnly.Contains(packet.Id))
+            if (packet.Receiver != SentByGameReceiver && PacketIds.ClientboundOnly.Contains(packet.Id))
             {
                 scores[packet.Receiver] = scores.GetValueOrDefault(packet.Receiver) + 1;
             }

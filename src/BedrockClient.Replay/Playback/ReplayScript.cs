@@ -48,12 +48,16 @@ public sealed class ReplayScript
     /// <summary>Index von RequestChunkRadius in <see cref="GateIds"/>.</summary>
     private const int ChunkRadiusGate = 3;
 
-    private ReplayScript(IReadOnlyList<ScriptEntry> entries, int? protocolVersion, int skipped)
+    private ReplayScript(IReadOnlyList<ScriptEntry> entries, int? protocolVersion, int skipped, string? spectatorSummary)
     {
         Entries = entries;
         ProtocolVersion = protocolVersion;
         SkippedPackets = skipped;
+        SpectatorSummary = spectatorSummary;
     }
+
+    /// <summary>Was der Zuschauer-Modus umgebaut hat (siehe <see cref="SpectatorConversion"/>), fürs Protokoll.</summary>
+    public string? SpectatorSummary { get; }
 
     public IReadOnlyList<ScriptEntry> Entries { get; }
 
@@ -70,7 +74,12 @@ public sealed class ReplayScript
 
     /// <summary>Baut das Drehbuch aus einer Roh-Aufnahme.</summary>
     /// <exception cref="InvalidDataException">Die Aufnahme lässt sich so nicht abspielen (mit verständlicher Begründung).</exception>
-    public static ReplayScript FromCapture(RawCapture capture)
+    /// <param name="capture">Die Aufnahme.</param>
+    /// <param name="spectator">
+    /// Zuschauer-Modus (Standard): Man schaut zu, der aufgenommene Spieler ist eine eigene Figur.
+    /// <c>false</c> = Pakete genau so abspielen, wie sie damals ankamen (für Tests und Fehlersuche).
+    /// </param>
+    public static ReplayScript FromCapture(RawCapture capture, bool spectator = true)
     {
         if (capture.ClientReceiver is not { } client)
         {
@@ -80,6 +89,7 @@ public sealed class ReplayScript
         var gateCounts = new int[GateIds.Count];
         var entries = new List<ScriptEntry>();
         var skipped = 0;
+        var sentGates = capture.Packets.Any(p => capture.IsSentByGame(p) && IndexOfGate(p.Id) >= 0);
         foreach (var packet in capture.Packets)
         {
             if (packet.Receiver != client)
@@ -105,6 +115,10 @@ public sealed class ReplayScript
             }
             entries.Add(new ScriptEntry(packet.TimeMs, new GamePacket(packet.Id, packet.Body), required));
         }
+        if (!sentGates)
+        {
+            InferGates(entries);
+        }
 
         var networkSettings = entries.FindIndex(e => e.Packet.Id == PacketIds.NetworkSettings);
         var startGame = entries.FindIndex(e => e.Packet.Id == PacketIds.StartGame);
@@ -129,7 +143,56 @@ public sealed class ReplayScript
             entries[networkSettings] = settings with { Packet = settings.Packet with { Body = body } };
         }
 
-        return new ReplayScript(entries, capture.ProtocolVersion, skipped);
+        string? summary = null;
+        if (spectator)
+        {
+            var converted = SpectatorConversion.Apply(entries, capture);
+            entries = converted.Entries;
+            summary = converted.Summary;
+        }
+
+        return new ReplayScript(entries, capture.ProtocolVersion, skipped, summary);
+    }
+
+    /// <summary>
+    /// Warte-Bedingungen ohne gesendete Pakete: Auf fremden Servern nimmt die Mod die Anmeldung des Spiels nicht auf
+    /// (Login enthält Zugangsdaten). Die Reihenfolge ist aber bei jedem Server dieselbe:
+    /// RequestNetworkSettings → NetworkSettings, Login → alles Weitere,
+    /// ResourcePackClientResponse "alle vorhanden" → ResourcePackStack, "fertig" → StartGame und der Rest,
+    /// RequestChunkRadius → ChunkRadiusUpdated.
+    /// </summary>
+    private static void InferGates(List<ScriptEntry> entries)
+    {
+        int networkSettings = 0, packs = 0;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var id = entries[i].Packet.Id;
+            var required = new int[GateIds.Count];
+            if (id == PacketIds.NetworkSettings)
+            {
+                networkSettings = 1;
+                required[0] = 1;
+            }
+            else
+            {
+                required[0] = networkSettings;
+                required[1] = networkSettings; // nach NetworkSettings schickt das Spiel Login
+                if (id == PacketIds.ResourcePackStack)
+                {
+                    packs = Math.Max(packs, 1);
+                    required[2] = 1;
+                }
+                else
+                {
+                    required[2] = packs == 0 ? 0 : 2;
+                }
+                if (id == PacketIds.ChunkRadiusUpdated)
+                {
+                    required[ChunkRadiusGate] = 1;
+                }
+            }
+            entries[i] = entries[i] with { RequiredGates = required };
+        }
     }
 
     internal static int IndexOfGate(int packetId)

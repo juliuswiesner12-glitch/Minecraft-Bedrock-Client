@@ -169,6 +169,35 @@ namespace bc::game::packets
             BC_EXCEPT { return false; }
         }
 
+        // Wie viele Bytes stehen im Puffer des Streams? (Puffer = std::string, auf den +0x48 zeigt.)
+        bool SafeStreamSize(const GameStream* stream, size_t* size)
+        {
+            BC_TRY
+            {
+                const GameString* buffer = stream->buffer;
+                if (!buffer)
+                    return false;
+                *size = buffer->size;
+                return true;
+            }
+            BC_EXCEPT { return false; }
+        }
+
+        // Bytes [from, from + count) aus dem Puffer des Streams kopieren.
+        bool SafeStreamCopy(const GameStream* stream, size_t from, size_t count, char* out)
+        {
+            BC_TRY
+            {
+                const GameString* buffer = stream->buffer;
+                if (!buffer || from + count > buffer->size)
+                    return false;
+                const char* data = buffer->capacity > 15 ? buffer->pointer : buffer->buffer;
+                std::memcpy(out, data + from, count);
+                return true;
+            }
+            BC_EXCEPT { return false; }
+        }
+
         // ---------------------------------------------------------------
         // Zustand
         // ---------------------------------------------------------------
@@ -189,6 +218,22 @@ namespace bc::game::packets
         std::array<Hook, kMaxHooks> g_hooks;
         size_t g_hookCount = 0;
         std::atomic<Observer> g_observer{nullptr};
+
+        // Sende-Hooks: die write-Funktionen der Paketarten aus kObservedSentIds.
+        constexpr size_t kMaxWriteHooks = std::size(kObservedSentIds);
+
+        struct WriteHook
+        {
+            std::atomic<WriteFn> original{nullptr};
+            int id = 0;
+        };
+
+        std::array<WriteHook, kMaxWriteHooks> g_writeHooks;
+        size_t g_writeHookCount = 0;
+        std::atomic<SentObserver> g_sentObserver{nullptr};
+
+        // Ist gesetzt, solange WIR ein Paket umwandeln (Serialize). Das ist kein Senden des Spiels.
+        thread_local bool t_ownSerialize = false;
 
         const void* g_streamVtable = nullptr;
         std::vector<std::string> g_names(kMaxPacketId);
@@ -219,6 +264,48 @@ namespace bc::game::packets
         const std::array<void*, kMaxHooks>& Detours()
         {
             static const auto detours = MakeDetours(std::make_index_sequence<kMaxHooks>{});
+            return detours;
+        }
+
+        template <size_t I>
+        void WriteDetour(const void* packet, GameStream* stream)
+        {
+            WriteHook& hook = g_writeHooks[I];
+            const WriteFn original = hook.original.load(std::memory_order_relaxed);
+            const SentObserver observer = g_sentObserver.load(std::memory_order_acquire);
+            size_t before = 0;
+            if (!observer || t_ownSerialize || !stream || !SafeStreamSize(stream, &before))
+            {
+                original(packet, stream);
+                return;
+            }
+
+            original(packet, stream);
+
+            // Was jetzt neu im Puffer steht, ist genau dieses Paket (ohne Kopf).
+            size_t after = 0;
+            if (!SafeStreamSize(stream, &after) || after <= before || after - before > (16u << 20))
+                return;
+            thread_local std::string copy;
+            copy.resize(after - before);
+            if (!SafeStreamCopy(stream, before, copy.size(), copy.data()))
+                return;
+            Sent sent;
+            sent.id = hook.id;
+            sent.data = copy.data();
+            sent.size = copy.size();
+            observer(sent);
+        }
+
+        template <size_t... I>
+        constexpr std::array<void*, sizeof...(I)> MakeWriteDetours(std::index_sequence<I...>)
+        {
+            return {reinterpret_cast<void*>(&WriteDetour<I>)...};
+        }
+
+        const std::array<void*, kMaxWriteHooks>& WriteDetours()
+        {
+            static const auto detours = MakeWriteDetours(std::make_index_sequence<kMaxWriteHooks>{});
             return detours;
         }
 
@@ -356,6 +443,7 @@ namespace bc::game::packets
                 int id;
                 void* handle;
                 const void* writeWithContext;
+                void* write;
             };
             std::vector<Found> found;
             size_t wrongId = 0;
@@ -392,7 +480,7 @@ namespace bc::game::packets
                     ++wrongId;
                     continue;
                 }
-                found.push_back({id, handle, withContext});
+                found.push_back({id, handle, withContext, VirtualFunction<void*>(shared.packet, kWriteIndex)});
             }
 
             if (found.size() < 100 || wrongId > found.size() / 10)
@@ -444,6 +532,29 @@ namespace bc::game::packets
                 if (MH_QueueEnableHook(handle) == MH_OK)
                     ++queued;
             }
+            // Sende-Hooks: nur write-Funktionen, die zu GENAU EINER Paketart gehören. Eine geteilte Funktion
+            // (z. B. bei leeren Paketen) könnte auch anderswo im Spiel laufen; die lassen wir aus.
+            std::map<void*, int> writeUsers;
+            for (const Found& f : found)
+                ++writeUsers[f.write];
+            size_t writeQueued = 0;
+            for (const int wanted : kObservedSentIds)
+            {
+                const auto it = std::find_if(found.begin(), found.end(), [&](const Found& f) { return f.id == wanted; });
+                if (it == found.end() || writeUsers[it->write] != 1 || uniqueHandles.contains(it->write) ||
+                    g_writeHookCount >= kMaxWriteHooks)
+                    continue;
+                WriteHook& hook = g_writeHooks[g_writeHookCount];
+                WriteFn original = nullptr;
+                if (MH_CreateHook(it->write, WriteDetours()[g_writeHookCount], reinterpret_cast<void**>(&original)) != MH_OK)
+                    continue;
+                hook.id = wanted;
+                hook.original = original;
+                ++g_writeHookCount;
+                if (MH_QueueEnableHook(it->write) == MH_OK)
+                    ++writeQueued;
+            }
+
             // Alle auf einmal aktivieren: Minecraft wird dafür nur einmal kurz angehalten.
             if (queued == 0 || MH_ApplyQueued() != MH_OK)
             {
@@ -452,10 +563,12 @@ namespace bc::game::packets
             }
 
             g_description = std::format("createPacket: {}\n{}\nPaketarten: {} gültig, {} unpassend\n"
-                                        "Dispatcher-Hooks: {} von {} aktiv\n",
+                                        "Dispatcher-Hooks: {} von {} aktiv\n"
+                                        "Sende-Hooks: {} von {} aktiv\n",
                                         create.detail, streamDetail, found.size(), wrongId, queued,
-                                        uniqueHandles.size());
-            log::Info("Paket-Hooks: {} Paketarten, {} Dispatcher eingehängt. {}", found.size(), queued, streamDetail);
+                                        uniqueHandles.size(), writeQueued, std::size(kObservedSentIds));
+            log::Info("Paket-Hooks: {} Paketarten, {} Dispatcher und {} Sende-Funktionen eingehängt. {}", found.size(),
+                      queued, writeQueued, streamDetail);
             return true;
         }
     }
@@ -490,6 +603,8 @@ namespace bc::game::packets
 
     void SetObserver(Observer observer) { g_observer.store(observer, std::memory_order_release); }
 
+    void SetSentObserver(SentObserver observer) { g_sentObserver.store(observer, std::memory_order_release); }
+
     const std::string& Name(int id)
     {
         static const std::string empty;
@@ -503,7 +618,9 @@ namespace bc::game::packets
             return false;
         GameStream stream;
         InitStream(stream);
+        t_ownSerialize = true; // unser eigenes Umwandeln ist kein Senden (siehe WriteDetour)
         const bool written = SafeWrite(packet, &stream);
+        t_ownSerialize = false;
         if (written && stream.buffer == &stream.owned)
             out.assign(StreamData(stream), stream.owned.size);
         SafeDestroy(&stream);

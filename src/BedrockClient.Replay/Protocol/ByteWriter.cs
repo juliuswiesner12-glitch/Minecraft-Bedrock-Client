@@ -64,6 +64,39 @@ internal sealed class ByteWriter
         U8((byte)value);
     }
 
+    public void U32LE(uint value) => BinaryPrimitives.WriteUInt32LittleEndian(Reserve(4), value);
+
+    public void I32LE(int value) => BinaryPrimitives.WriteInt32LittleEndian(Reserve(4), value);
+
+    public void I64LE(long value) => BinaryPrimitives.WriteInt64LittleEndian(Reserve(8), value);
+
+    public void F32LE(float value) => BinaryPrimitives.WriteSingleLittleEndian(Reserve(4), value);
+
+    /// <summary>Vorzeichenlose 64-Bit-VarInt.</summary>
+    public void VarUInt64(ulong value)
+    {
+        while (value >= 0x80)
+        {
+            U8((byte)(value | 0x80));
+            value >>= 7;
+        }
+        U8((byte)value);
+    }
+
+    /// <summary>VarInt mit Vorzeichen (ZigZag), siehe <see cref="ByteReader.VarInt32"/>.</summary>
+    public void VarInt32(int value) => VarUInt32((uint)((value << 1) ^ (value >> 31)));
+
+    /// <summary>64-Bit-VarInt mit Vorzeichen (ZigZag).</summary>
+    public void VarInt64(long value) => VarUInt64((ulong)((value << 1) ^ (value >> 63)));
+
+    /// <summary>Minecraft-Zeichenkette: Länge als VarInt, dann UTF-8.</summary>
+    public void String(string value)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(value);
+        VarUInt32((uint)bytes.Length);
+        Bytes(bytes);
+    }
+
     public void Bytes(ReadOnlySpan<byte> data) => data.CopyTo(Reserve(data.Length));
 
     /// <summary>RakNet-Zeichenkette: Länge als 2 Bytes (Big Endian), dann UTF-8.</summary>

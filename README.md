@@ -448,6 +448,26 @@ Geprüft wurde der Server zusätzlich mit dem quelloffenen Minecraft-Client von 
 1.26.70): Er verbindet sich, meldet sich an und liest alle Pakete einer echten Einzelspieler-Aufnahme ohne Fehler –
 direkt über RakNet und auch über NetherNet durch die Brücke.
 
+**Replay-Schritt 3: Zuschauer-Modus.** Beim Abspielen ist man nicht mehr der aufgenommene Spieler, sondern
+ein unsichtbarer Zuschauer, der frei herumfliegt. Der aufgenommene Spieler läuft als eigene Figur (mit Skin)
+durch die Welt. Das macht `Playback/SpectatorConversion.cs`, bevor die Wiedergabe beginnt:
+
+- `StartGame`: Der Zuschauer bekommt neue Nummern und den Spielmodus "Zuschauer". Die alten Nummern gehören
+  ab dann der Figur. Pakete an diese Nummern (Rüstung, Gegenstand in der Hand, Schleichen ...) treffen
+  damit automatisch die Figur.
+- Spielerliste: Der Eintrag des aufgenommenen Spielers bekommt eine neue UUID, weil Zuschauer und Figur
+  dasselbe Konto sind. Über diese UUID findet das Spiel den Skin.
+- Nach `PlayStatus` "PlayerSpawn": `AddPlayer` lässt die Figur erscheinen.
+- Was das Spiel damals **gesendet** hat, wird zu Paketen an das Spiel: `PlayerAuthInput` wird zu
+  `MovePlayer`; `Animate` (Arm schwingen) und `MobEquipment` gehen unverändert durch.
+- Pakete nur für den eigenen Spieler fallen weg: Lebenspunkte, Spielmodus, Fähigkeiten, Bewegungskorrekturen.
+
+Damit das auch auf Servern geht, liest die Mod seit diesem Schritt mit, was das Spiel **sendet**
+(`kObservedSentIds` in `native/src/game/Packets.h`): Bewegung, Arm schwingen, Gegenstand in der Hand, Bauen und
+Interagieren. Diese Pakete stehen mit Empfänger `0x80` in `packets-raw.bin`. `Login` wird nie gespeichert,
+außer den ersten 4 Bytes (Protokollnummer), denn es enthält die Zugangsdaten des Kontos. Die Reihenfolge der
+Anmeldung leitet der Replay-Server bei Server-Aufnahmen deshalb selbst ab.
+
 #### Fair Play
 
 Die Mods sind rein visuell bzw. Komfort, wie bei Onix/Flarial. **Nicht** enthalten und auch nicht geplant:

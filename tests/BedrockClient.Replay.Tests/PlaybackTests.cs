@@ -60,7 +60,7 @@ public class PlaybackTests
     [Fact]
     public void Script_contains_only_packets_for_the_game_with_their_waiting_conditions()
     {
-        var script = ReplayScript.FromCapture(RawCapture.Parse(TypicalSession(smallPackets: 1).ToArray()));
+        var script = ReplayScript.FromCapture(RawCapture.Parse(TypicalSession(smallPackets: 1).ToArray()), spectator: false);
 
         Assert.Equal(new[] { 143, 2, 6, 7, 11, 52, 70, 111 }, script.Entries.Select(e => e.Packet.Id));
         // Reihenfolge der Bedingungen: RequestNetworkSettings, Login, ResourcePackClientResponse, RequestChunkRadius
@@ -84,7 +84,7 @@ public class PlaybackTests
             .Add(202, Client, 5, Body(5, 20))   // Disconnect
             .ToArray();
 
-        var script = ReplayScript.FromCapture(RawCapture.Parse(bytes));
+        var script = ReplayScript.FromCapture(RawCapture.Parse(bytes), spectator: false);
 
         Assert.Equal(3, script.SkippedPackets);
         Assert.DoesNotContain(script.Entries, e => e.Packet.Id is 3 or 5 or 85);
@@ -108,7 +108,7 @@ public class PlaybackTests
             .Add(2, Client, 11, Body(11, 10))
             .ToArray();
 
-        var script = ReplayScript.FromCapture(RawCapture.Parse(bytes));
+        var script = ReplayScript.FromCapture(RawCapture.Parse(bytes), spectator: false);
 
         var settings = script.Entries[0].Packet.Body.Span;
         Assert.Equal(0, settings[2]);
@@ -193,7 +193,7 @@ public class PlaybackTests
     private static int[] Gates(ReplayScript script, int id) => script.Entries.First(e => e.Packet.Id == id).RequiredGates;
 
     private static ReplaySession NewSession(CaptureBuilder capture, List<byte[]> sent) =>
-        new(ReplayScript.FromCapture(RawCapture.Parse(capture.ToArray())), sent.Add, _ => { });
+        new(ReplayScript.FromCapture(RawCapture.Parse(capture.ToArray()), spectator: false), sent.Add, _ => { });
 
     /// <summary>Spielt das Spiel nach: baut dessen Batches und liest die Antworten des Servers.</summary>
     private sealed class FakeGame

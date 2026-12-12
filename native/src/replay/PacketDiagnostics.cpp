@@ -38,6 +38,11 @@ namespace bc::replay::diagnostics
         constexpr int kMoveActorDelta = 111;
         constexpr int kClientCacheMissResponse = 136;
         constexpr int kSubChunk = 174;
+        constexpr int kLogin = 1;
+
+        // Empfänger-Nummer in packets-raw.bin für Pakete, die das Spiel an einen fremden Server SENDET.
+        // (Gegenstück: RawCapture.SentByGameReceiver im Kairo Client.)
+        constexpr uint8_t kSentByGame = 0x80;
 
         // Rohdaten nur für die ersten Minuten, damit die Datei nicht riesig wird.
         constexpr uint64_t kRawByteLimit = 300ull * 1024 * 1024;
@@ -55,6 +60,7 @@ namespace bc::replay::diagnostics
         };
 
         std::array<Receiver, kMaxReceivers> g_receivers;
+        Receiver g_sent; // vom Spiel gesendet (nur bei fremden Servern)
         std::atomic<Status> g_status{Status::Idle};
         std::mutex g_messageMutex;
         std::string g_message;
@@ -115,6 +121,8 @@ namespace bc::replay::diagnostics
             out.insert(out.end(), bytes, bytes + sizeof(T));
         }
 
+        void AppendRaw(uint8_t receiver, int id, const char* data, size_t size);
+
         // Läuft im Thread von Minecraft, der das Paket gerade verarbeitet.
         void Observe(const game::packets::Received& received)
         {
@@ -142,6 +150,27 @@ namespace bc::replay::diagnostics
             g_bytes.fetch_add(buffer.size(), std::memory_order_relaxed);
             game::ReportHealthy();
 
+            // Login enthält die Zugangsdaten des Kontos (Xbox-Anmeldung). Für ein Replay braucht man davon nur
+            // die Protokollnummer am Anfang (4 Bytes); der Rest kommt gar nicht erst in die Datei.
+            const size_t keep = received.id == kLogin ? std::min<size_t>(buffer.size(), 4) : buffer.size();
+            AppendRaw(static_cast<uint8_t>(index), received.id, buffer.data(), keep);
+        }
+
+        // Läuft im Thread von Minecraft, der das Paket gerade sendet (nur bei fremden Servern).
+        void ObserveSent(const game::packets::Sent& sent)
+        {
+            if (g_status.load(std::memory_order_relaxed) != Status::Running)
+                return;
+            if (sent.id <= 0 || sent.id >= kMaxPacketId || sent.id == kLogin)
+                return;
+            g_sent.counts[sent.id].fetch_add(1, std::memory_order_relaxed);
+            g_sent.bytes[sent.id].fetch_add(sent.size, std::memory_order_relaxed);
+            AppendRaw(kSentByGame, sent.id, sent.data, sent.size);
+        }
+
+        // Datensatz für packets-raw.bin anhängen (wird im Hintergrund geschrieben).
+        void AppendRaw(uint8_t receiver, int id, const char* data, size_t size)
+        {
             if (!g_rawCapturing.load(std::memory_order_relaxed))
                 return;
 
@@ -149,7 +178,7 @@ namespace bc::replay::diagnostics
             const auto milliseconds = static_cast<uint32_t>(
                 std::chrono::duration_cast<std::chrono::milliseconds>(Clock::duration(elapsed)).count());
             if (std::chrono::milliseconds(milliseconds) > kRawTimeLimit ||
-                g_rawBytes.load(std::memory_order_relaxed) + buffer.size() > kRawByteLimit)
+                g_rawBytes.load(std::memory_order_relaxed) + size > kRawByteLimit)
             {
                 g_rawCapturing = false;
                 return;
@@ -158,11 +187,11 @@ namespace bc::replay::diagnostics
             // Datensatz: Zeit (ms) | Empfänger | Paketnummer | Länge | Bytes
             std::scoped_lock lock(g_pendingMutex);
             Append<uint32_t>(g_pending, milliseconds);
-            Append<uint8_t>(g_pending, static_cast<uint8_t>(index));
-            Append<uint16_t>(g_pending, static_cast<uint16_t>(received.id));
-            Append<uint32_t>(g_pending, static_cast<uint32_t>(buffer.size()));
-            g_pending.insert(g_pending.end(), buffer.begin(), buffer.end());
-            g_rawBytes.fetch_add(buffer.size() + 11, std::memory_order_relaxed);
+            Append<uint8_t>(g_pending, receiver);
+            Append<uint16_t>(g_pending, static_cast<uint16_t>(id));
+            Append<uint32_t>(g_pending, static_cast<uint32_t>(size));
+            g_pending.insert(g_pending.end(), data, data + size);
+            g_rawBytes.fetch_add(size + 11, std::memory_order_relaxed);
         }
 
         std::string Megabytes(uint64_t bytes) { return std::format("{:.2f} MB", bytes / (1024.0 * 1024.0)); }
@@ -234,6 +263,19 @@ namespace bc::replay::diagnostics
                 text += "\n";
             }
 
+            {
+                uint64_t count = 0, bytes = 0;
+                for (int id = 0; id < kMaxPacketId; ++id)
+                {
+                    count += g_sent.counts[id].load();
+                    bytes += g_sent.bytes[id].load();
+                }
+                text += std::format("Vom Spiel gesendet (nur auf fremden Servern): {} Pakete, {}\n", count, Megabytes(bytes));
+                for (const int id : game::packets::kObservedSentIds)
+                    text += std::format("  {:>4}  {:<44} {:>9}\n", id, game::packets::Name(id), g_sent.counts[id].load());
+                text += "\n";
+            }
+
             std::error_code ignored;
             std::filesystem::create_directories(Folder(), ignored);
             std::ofstream(Folder() / L"packets.txt", std::ios::trunc | std::ios::binary) << text;
@@ -286,6 +328,10 @@ namespace bc::replay::diagnostics
                 for (auto& f : receiver.failures)
                     f = 0;
             }
+            for (auto& c : g_sent.counts)
+                c = 0;
+            for (auto& b : g_sent.bytes)
+                b = 0;
             g_packets = 0;
             g_bytes = 0;
             g_failures = 0;
@@ -326,6 +372,7 @@ namespace bc::replay::diagnostics
                 g_writerRunning = true;
                 g_writer = std::thread(WriterLoop);
                 game::packets::SetObserver(&Observe);
+                game::packets::SetSentObserver(&ObserveSent);
                 g_status = Status::Running;
                 log::Info("Replay-Test: Paket-Diagnose läuft.");
             })
@@ -338,6 +385,7 @@ namespace bc::replay::diagnostics
         if (!g_status.compare_exchange_strong(expected, Status::Stopped))
             return;
         game::packets::SetObserver(nullptr);
+        game::packets::SetSentObserver(nullptr);
         g_rawCapturing = false;
         g_stopTicks = Clock::now().time_since_epoch().count();
         // Der Schreib-Thread schreibt den Rest und den Bericht und beendet sich dann selbst.
