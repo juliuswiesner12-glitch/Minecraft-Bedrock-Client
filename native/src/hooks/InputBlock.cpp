@@ -71,6 +71,21 @@ namespace bc::input
             }
         }
 
+        // Während Zoom (Taste C gehalten): Mausrad gehört dem Zoom, nicht der Hotbar.
+        void RemoveWheel(RAWINPUT* input)
+        {
+            if (input->header.dwType != RIM_TYPEMOUSE)
+                return;
+            RAWMOUSE& mouse = input->data.mouse;
+            if (mouse.usButtonFlags & (RI_MOUSE_WHEEL | RI_MOUSE_HWHEEL))
+            {
+                mouse.usButtonFlags &= ~(RI_MOUSE_WHEEL | RI_MOUSE_HWHEEL);
+                mouse.usButtonData = 0;
+            }
+        }
+
+        bool Zooming() { return State().zoomActive.load(std::memory_order_relaxed); }
+
         // --- Originale -------------------------------------------------------
         using GetRawInputDataFn = UINT(WINAPI*)(HRAWINPUT, UINT, LPVOID, PUINT, UINT);
         using GetRawInputBufferFn = UINT(WINAPI*)(PRAWINPUT, PUINT, UINT);
@@ -93,8 +108,13 @@ namespace bc::input
             if (command == RID_INPUT && data && !FromUs(BC_RETURN_ADDRESS()))
             {
                 NoteUse(g_usedRawData, "Raw Input (GetRawInputData)");
-                if (Blocking() && result != static_cast<UINT>(-1) && result >= sizeof(RAWINPUTHEADER))
-                    Neutralize(static_cast<RAWINPUT*>(data));
+                if (result != static_cast<UINT>(-1) && result >= sizeof(RAWINPUTHEADER))
+                {
+                    if (Blocking())
+                        Neutralize(static_cast<RAWINPUT*>(data));
+                    else if (Zooming())
+                        RemoveWheel(static_cast<RAWINPUT*>(data));
+                }
             }
             return result;
         }
@@ -105,12 +125,16 @@ namespace bc::input
             if (data && count != static_cast<UINT>(-1) && !FromUs(BC_RETURN_ADDRESS()))
             {
                 NoteUse(g_usedRawBuffer, "Raw Input (GetRawInputBuffer)");
-                if (Blocking())
+                if (Blocking() || Zooming())
                 {
+                    const bool block = Blocking();
                     RAWINPUT* input = data;
                     for (UINT i = 0; i < count; ++i)
                     {
-                        Neutralize(input);
+                        if (block)
+                            Neutralize(input);
+                        else
+                            RemoveWheel(input);
                         // Wie NEXTRAWINPUTBLOCK: nächstes Ereignis, auf 8 Byte ausgerichtet.
                         input = reinterpret_cast<RAWINPUT*>(
                             (reinterpret_cast<uintptr_t>(input) + input->header.dwSize + 7) & ~uintptr_t(7));

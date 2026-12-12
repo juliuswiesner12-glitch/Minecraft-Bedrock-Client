@@ -167,6 +167,11 @@ namespace bc::input
                 if (message == WM_INPUT)
                     return DefWindowProcW(window, message, wParam, lParam);
             }
+            else if (state.zoomActive && (message == WM_POINTERWHEEL || message == WM_MOUSEHWHEEL ||
+                                          message == WM_POINTERHWHEEL))
+            {
+                return 0; // beim Zoomen gehört das Mausrad dem Zoom
+            }
             else if (state.zoomActive && message == WM_MOUSEWHEEL)
             {
                 // Beim Zoomen stellt das Mausrad die Stärke ein statt die Hotbar zu wechseln.
@@ -187,6 +192,18 @@ namespace bc::input
         // ------------------------------------------------------------------
         LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wParam, LPARAM lParam)
         {
+            // Zoom: Solange die Zoom-Taste gehalten wird, gehört das Mausrad nur dem Zoom.
+            // Hier (ganz am Anfang, vor Minecraft) verschlucken wir es, egal auf welchem
+            // Weg Minecraft das Mausrad sonst liest. So wechselt die Hotbar nicht mit.
+            if (code == HC_ACTION && (wParam == WM_MOUSEWHEEL || wParam == WM_MOUSEHWHEEL) &&
+                State().zoomActive && !State().menuOpen && IsGameFocused())
+            {
+                const auto* info = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
+                if (wParam == WM_MOUSEWHEEL)
+                    g_wheel += static_cast<short>(HIWORD(info->mouseData));
+                return 1;
+            }
+
             if (code == HC_ACTION && (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN))
             {
                 const auto* info = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
