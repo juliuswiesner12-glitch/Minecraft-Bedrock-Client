@@ -46,10 +46,12 @@ namespace bc::ui
 
         void DrawRecordingList()
         {
-            ImGui::TextWrapped("%s", Tr("Click a recording to watch it. Minecraft connects to it by itself; best start "
-                                        "from the main menu.",
-                                        "Klick auf eine Aufnahme, um sie anzuschauen. Minecraft verbindet sich von selbst; "
-                                        "am besten aus dem Hauptmenü starten."));
+            if (player::GetStatus().state == player::State::Playing)
+                ImGui::TextWrapped("%s", Tr("Click Play: Minecraft switches to that recording by itself.",
+                                            "Klick auf Abspielen: Minecraft wechselt von selbst zu dieser Aufnahme."));
+            else
+                ImGui::TextWrapped("%s", Tr("Click Play, then in Minecraft: Play > Servers > Kairo Replay.",
+                                            "Klick auf Abspielen, dann in Minecraft: Spielen > Server > Kairo Replay."));
             ImGui::Spacing();
             const bool refresh = ImGui::SmallButton(Tr("Refresh", "Aktualisieren"));
             const auto& list = Recordings(refresh);
@@ -163,22 +165,16 @@ namespace bc::ui
                     g_connectingSince = std::chrono::steady_clock::now();
                 g_wasConnecting = true;
 
-                ImGui::TextColored(Accent(), "%s", Tr("Minecraft is connecting to the replay ...",
-                                                      "Minecraft verbindet sich mit dem Replay ..."));
+                ImGui::TextColored(Accent(), "%s", Tr("Replay is ready. Join it in Minecraft:", "Replay ist bereit. Tritt ihm in Minecraft bei:"));
+                ImGui::TextWrapped("%s", Tr("Play > Servers > click \"Kairo Replay\" (127.0.0.1, port below).",
+                                            "Spielen > Server > \"Kairo Replay\" anklicken (127.0.0.1, Port unten)."));
+                ImGui::TextWrapped("%s", Tr("Not in the list yet? Add server once: name Kairo Replay, address 127.0.0.1, port:",
+                                            "Noch nicht in der Liste? Einmal Server hinzufügen: Name Kairo Replay, Adresse 127.0.0.1, Port:"));
+                ImGui::Text("127.0.0.1 : %d", status.port);
+                ImGui::TextDisabled("%s", Tr("Once you are in, you can switch replays here without leaving.",
+                                             "Bist du drin, kannst du hier Replays wechseln, ohne es zu verlassen."));
                 ImGui::TextWrapped("%s", Tr("If Minecraft asks whether you trust the server, confirm it (it is your own PC).",
                                             "Fragt Minecraft, ob du dem Server vertraust: bestätigen (es ist dein eigener PC)."));
-                if (std::chrono::steady_clock::now() - g_connectingSince > std::chrono::seconds(8))
-                {
-                    ImGui::Spacing();
-                    ImGui::TextWrapped("%s", Tr("Nothing happening? Try again, or add the server by hand under Play > Servers:",
-                                                "Passiert nichts? Nochmal versuchen, oder unter Spielen > Server von Hand hinzufügen:"));
-                    ImGui::Text("127.0.0.1 : %d", status.port);
-                    if (ImGui::Button(Tr("Connect again", "Erneut verbinden")))
-                    {
-                        player::Reconnect();
-                        g_connectingSince = std::chrono::steady_clock::now();
-                    }
-                }
                 break;
             }
 
@@ -190,6 +186,9 @@ namespace bc::ui
                     ImGui::TextColored(Accent(), "%s", Tr("Replay finished. You can keep looking around.",
                                                           "Replay zu Ende. Du kannst dich weiter umsehen."));
                 DrawControls(status);
+                ImGui::Spacing();
+                if (ImGui::CollapsingHeader(Tr("Other recording", "Andere Aufnahme")))
+                    DrawRecordingList();
                 break;
 
             case player::State::Failed:

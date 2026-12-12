@@ -60,7 +60,7 @@ public sealed record ReplayServerStatus(
 /// </remarks>
 public sealed class ReplayServer : IDisposable
 {
-    private readonly ReplayScript _script;
+    private ReplayScript _script; // nur im Server-Thread ändern (SwitchTo)
     private readonly ReplayServerOptions _options;
     private readonly long _guid = Random.Shared.NextInt64(1, long.MaxValue);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -205,6 +205,28 @@ public sealed class ReplayServer : IDisposable
         Write($"Zurückspulen zu {Format(target)}: Minecraft verbindet sich neu …");
         session.SendNow(ReplaySession.TransferPacket(Port));
     }
+
+    /// <summary>
+    /// Wechselt zu einer anderen Aufnahme, ohne dass man das Replay verlassen muss: Ist Minecraft verbunden,
+    /// schickt der Server ein "Transfer" zu sich selbst, und die neue Verbindung spielt die neue Aufnahme ab
+    /// (wie beim Zurückspulen). Pause wird aufgehoben, die Geschwindigkeit bleibt.
+    /// </summary>
+    public void SwitchTo(ReplayScript script) => _commands.Enqueue(() =>
+    {
+        _script = script;
+        _pendingSeek = null;
+        _paused = false;
+        Write($"Neue Aufnahme: {script.Entries.Count} Pakete, {script.Duration.TotalSeconds:0} s.");
+        if (script.SpectatorSummary is { } spectator)
+        {
+            Write(spectator);
+        }
+        if (_session is not null && _connection is { IsConnected: true, IsClosed: false })
+        {
+            Write("Minecraft verbindet sich für die neue Aufnahme neu …");
+            _session.SendNow(ReplaySession.TransferPacket(Port));
+        }
+    });
 
     /// <summary>
     /// Beendet das Replay für das Spiel: Minecraft geht ohne Fehlermeldung zurück ins Hauptmenü.

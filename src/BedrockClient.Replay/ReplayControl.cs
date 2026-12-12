@@ -17,6 +17,7 @@ namespace BedrockClient.Replay;
 ///   <item><c>seekby -10</c> – relativ springen</item>
 ///   <item><c>leave</c> – Replay beenden, Minecraft geht zurück ins Hauptmenü</item>
 ///   <item><c>connect</c> – Minecraft-Link erneut öffnen (beantwortet der KairoReplayHost selbst)</item>
+///   <item><c>load &lt;Datei&gt;</c> – andere Aufnahme, Minecraft verbindet sich neu (beantwortet der KairoReplayHost selbst)</item>
 /// </list>
 /// <para>Jeder Befehl außer <c>status</c> wird mit <c>ok</c> oder <c>error &lt;Text&gt;</c> beantwortet.</para>
 /// </remarks>

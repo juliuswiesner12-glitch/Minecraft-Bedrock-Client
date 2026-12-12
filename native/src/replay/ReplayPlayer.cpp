@@ -477,6 +477,17 @@ namespace bc::replay::player
         uint64_t generation = 0;
         {
             std::lock_guard lock(g_mutex);
+            // Ist man schon im Replay, wechselt das laufende Programm nur die Aufnahme: Minecraft verbindet sich
+            // von selbst neu (Transfer), man muss den Server nicht noch einmal anklicken.
+            if (g_status.state == State::Playing && !g_leaveRequested)
+            {
+                g_commands.push_back("load " + ToUtf8(recording.path.wstring()));
+                g_status.name = recording.name;
+                g_status.position = 0.0;
+                g_status.paused = false;
+                g_wake.notify_all();
+                return;
+            }
             generation = ++g_generation; // ein laufendes Replay beendet sich dadurch selbst
             g_commands.clear();
             g_leaveRequested = false;

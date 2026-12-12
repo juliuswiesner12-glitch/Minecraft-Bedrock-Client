@@ -57,6 +57,20 @@ public class ReplayControlTests
     }
 
     [Fact]
+    public void Switching_recordings_replaces_the_script_and_clears_pause()
+    {
+        using var server = StartServer();
+        server.SetPaused(true);
+        var longer = ReplayScript.FromCapture(RawCapture.Parse(TypicalSession(smallPackets: 50).ToArray()), spectator: false);
+
+        server.SwitchTo(longer);
+
+        var status = WaitFor(server, s => s.TotalPackets == longer.Entries.Count);
+        Assert.Equal(longer.Duration, status.Duration);
+        Assert.False(status.Paused);
+    }
+
+    [Fact]
     public void Disconnect_hides_the_error_screen()
     {
         var packet = ReplaySession.DisconnectPacket();

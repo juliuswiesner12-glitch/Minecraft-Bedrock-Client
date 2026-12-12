@@ -229,7 +229,32 @@ internal static class Program
                 OpenInMinecraft();
                 return "ok";
             }
+            if (line.StartsWith("load ", StringComparison.OrdinalIgnoreCase))
+            {
+                return Load(line[5..].Trim());
+            }
             return ReplayControl.Handle(_server, line, _state, _message);
+        }
+
+        /// <summary>"load &lt;Datei&gt;": andere Aufnahme abspielen, ohne das Replay zu verlassen.</summary>
+        private string Load(string path)
+        {
+            if (_server is not { } server)
+            {
+                return "error Replay ist noch nicht bereit";
+            }
+            try
+            {
+                var script = ReplayScript.FromCapture(RawCapture.Load(path));
+                Log($"Wechsel zu {Path.GetFileName(path)}");
+                server.SwitchTo(script);
+                return "ok";
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                Log($"Aufnahme {Path.GetFileName(path)} nicht abspielbar: {ex.Message}");
+                return $"error {ex.Message.Replace('\n', ' ')}";
+            }
         }
 
         private void StartBridge(int port)

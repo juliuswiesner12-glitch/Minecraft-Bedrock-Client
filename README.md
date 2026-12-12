@@ -483,7 +483,8 @@ Pause/Weiter, Langsamer/Schneller (0,25× bis 8×), ±10 Sekunden und ein Schieb
   die der Server-Thread abarbeitet, damit Verbindung und Sitzung weiter ohne Sperren auskommen.
 
 **Replay-Schritt 5: Abspielen direkt im Spiel** (Mod-Menü → *Replays* → *Replays anschauen*). Man klickt auf eine
-Aufnahme und ist nach einem Ladebildschirm im Replay. Der Kairo Client muss dafür nicht offen sein.
+Aufnahme, tritt dem Server „Kairo Replay“ bei und wechselt danach Aufnahmen direkt im K-Menü. Der Kairo Client muss
+dafür nicht offen sein.
 
 - Minecraft zeigt eine Welt nur an, wenn ein Server sie schickt (auch Einzelspielerwelten laufen intern so).
   Der Replay-Server bleibt also, aber unsichtbar: Die Mod startet `KairoReplayHost.exe` (liegt neben
@@ -492,6 +493,10 @@ Aufnahme und ist nach einem Ladebildschirm im Replay. Der Kairo Client muss daf�
 - Steuerung über eine Named Pipe mit Textbefehlen (`status`, `pause`, `resume`, `speed`, `seek`, `seekby`, `leave`,
   siehe `ReplayControl.cs`). Die Mod-Seite steckt in `native/src/replay/ReplayPlayer.cpp` (eigener Thread, das
   Zeichnen wartet nie auf die Pipe).
+- Der `minecraft://connect`-Link wird von Minecraft 1.26.70 ignoriert (bei Frank getestet: aus der Mod, über die
+  Windows-Oberfläche und per Win+R). Deshalb tritt man dem Server einmal über *Spielen → Server → Kairo Replay*
+  (127.0.0.1 : 19140) bei. Danach wechselt `load <Datei>` die Aufnahme ohne Verlassen: Der Server schickt ein
+  `Transfer` zu sich selbst (wie beim Zurückspulen). Die Mod versucht den Link trotzdem, falls er künftig wieder geht.
 - `leave` schickt ein `Disconnect` ohne Fehlerbildschirm: Minecraft geht direkt ins Hauptmenü zurück.
 - Kein Prozess bleibt übrig: Das Programm läuft in einem Job-Objekt von Minecraft, beendet sich, wenn die Pipe
   zugeht, und beobachtet zusätzlich Minecraft (`--parent-pid`). Verlässt man die Welt selbst, beendet die Mod das
