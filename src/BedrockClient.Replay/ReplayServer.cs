@@ -206,6 +206,19 @@ public sealed class ReplayServer : IDisposable
         session.SendNow(ReplaySession.TransferPacket(Port));
     }
 
+    /// <summary>
+    /// Beendet das Replay für das Spiel: Minecraft geht ohne Fehlermeldung zurück ins Hauptmenü.
+    /// Danach kann der Server mit <see cref="Stop"/> beendet werden (kurz warten, damit das Paket noch rausgeht).
+    /// </summary>
+    public void Leave() => _commands.Enqueue(() =>
+    {
+        if (_session is not null && _connection is { IsConnected: true, IsClosed: false })
+        {
+            Write("Replay beendet: Minecraft geht zurück ins Hauptmenü.");
+            _session.SendNow(ReplaySession.DisconnectPacket());
+        }
+    });
+
     private static string Format(TimeSpan time) => time.ToString(time.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
 
     public void Dispose() => Stop();

@@ -37,6 +37,8 @@
     <ProjectReference Include="..\BedrockClient.Modules.Statistics\BedrockClient.Modules.Statistics.csproj" />
     <ProjectReference Include="..\BedrockClient.Modules.Launcher\BedrockClient.Modules.Launcher.csproj" />
     <ProjectReference Include="..\BedrockClient.Modules.Replay\BedrockClient.Modules.Replay.csproj" />
+    <!-- KairoReplayHost.exe landet so neben KairoClient.exe; die Mod im Spiel startet es zum Abspielen. -->
+    <ProjectReference Include="..\BedrockClient.ReplayHost\BedrockClient.ReplayHost.csproj" />
   </ItemGroup>
 
   <!--

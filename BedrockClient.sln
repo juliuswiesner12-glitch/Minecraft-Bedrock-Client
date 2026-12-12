@@ -31,6 +31,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BedrockClient.Replay.Tests"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BedrockClient.Modules.Replay", "src\BedrockClient.Modules.Replay\BedrockClient.Modules.Replay.csproj", "{476306B9-4B3E-47E8-8B1A-639FD2F79881}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BedrockClient.ReplayHost", "src\BedrockClient.ReplayHost\BedrockClient.ReplayHost.csproj", "{021567DF-911D-43F1-B26F-E1CE99B1B9A8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -185,6 +187,18 @@ Global
 		{476306B9-4B3E-47E8-8B1A-639FD2F79881}.Release|x64.Build.0 = Release|Any CPU
 		{476306B9-4B3E-47E8-8B1A-639FD2F79881}.Release|x86.ActiveCfg = Release|Any CPU
 		{476306B9-4B3E-47E8-8B1A-639FD2F79881}.Release|x86.Build.0 = Release|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Debug|x64.Build.0 = Debug|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Debug|x86.Build.0 = Debug|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Release|x64.ActiveCfg = Release|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Release|x64.Build.0 = Release|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Release|x86.ActiveCfg = Release|Any CPU
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -202,5 +216,6 @@ Global
 		{88493D19-E9D2-4F74-94CD-8E3504B8E757} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{7E151D85-FBBE-465A-9D82-ED65816DB964} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{476306B9-4B3E-47E8-8B1A-639FD2F79881} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{021567DF-911D-43F1-B26F-E1CE99B1B9A8} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

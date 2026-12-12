@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    KairoReplayHost: kleines Programm ohne Fenster, das die Mod im Spiel startet, wenn man im Overlay
+    ein Replay anklickt. Es startet den Replay-Server und die NetherNet-Brücke, verbindet Minecraft und nimmt
+    über eine Named Pipe Befehle der Mod an (Pause, Spulen, ...; siehe ReplayControl).
+    Dadurch muss der Kairo Client zum Anschauen nicht offen sein.
+  -->
+  <PropertyGroup>
+    <!-- WinExe: unter Windows ohne Konsolenfenster. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>BedrockClient.ReplayHost</RootNamespace>
+    <AssemblyName>KairoReplayHost</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BedrockClient.Replay\BedrockClient.Replay.csproj" />
+  </ItemGroup>
+</Project>

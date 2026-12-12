@@ -482,6 +482,23 @@ Pause/Weiter, Langsamer/Schneller (0,25× bis 8×), ±10 Sekunden und ein Schieb
 - Die Oberfläche ruft `ReplayServer.SetPaused/SetSpeed/Seek/SeekBy` auf. Die Befehle landen in einer Warteschlange,
   die der Server-Thread abarbeitet, damit Verbindung und Sitzung weiter ohne Sperren auskommen.
 
+**Replay-Schritt 5: Abspielen direkt im Spiel** (Mod-Menü → *Replays* → *Replays anschauen*). Man klickt auf eine
+Aufnahme und ist nach einem Ladebildschirm im Replay. Der Kairo Client muss dafür nicht offen sein.
+
+- Minecraft zeigt eine Welt nur an, wenn ein Server sie schickt (auch Einzelspielerwelten laufen intern so).
+  Der Replay-Server bleibt also, aber unsichtbar: Die Mod startet `KairoReplayHost.exe` (liegt neben
+  `KairoClient.exe`, Projekt `src/BedrockClient.ReplayHost`). Das Programm hat kein Fenster, startet Server und
+  NetherNet-Brücke und öffnet den `minecraft://connect`-Link.
+- Steuerung über eine Named Pipe mit Textbefehlen (`status`, `pause`, `resume`, `speed`, `seek`, `seekby`, `leave`,
+  siehe `ReplayControl.cs`). Die Mod-Seite steckt in `native/src/replay/ReplayPlayer.cpp` (eigener Thread, das
+  Zeichnen wartet nie auf die Pipe).
+- `leave` schickt ein `Disconnect` ohne Fehlerbildschirm: Minecraft geht direkt ins Hauptmenü zurück.
+- Kein Prozess bleibt übrig: Das Programm läuft in einem Job-Objekt von Minecraft, beendet sich, wenn die Pipe
+  zugeht, und beobachtet zusätzlich Minecraft (`--parent-pid`). Verlässt man die Welt selbst, beendet die Mod das
+  Replay nach ein paar Sekunden.
+- Aufnahmen: alle `*.bin` in `%AppData%\BedrockClient\replays` und `replay-test`, neueste zuerst.
+  Protokoll: `replay-test\replay-host.log`.
+
 #### Fair Play
 
 Die Mods sind rein visuell bzw. Komfort, wie bei Onix/Flarial. **Nicht** enthalten und auch nicht geplant:

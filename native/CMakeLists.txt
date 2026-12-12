@@ -92,6 +92,7 @@ add_library(BedrockClientMods SHARED
     src/mods/Zoom.cpp
     src/render/GameImage.cpp
     src/replay/PacketDiagnostics.cpp
+    src/replay/ReplayPlayer.cpp
     src/ui/DiscoveryPanel.cpp
     src/ui/Lang.cpp
     src/ui/ReplayPage.cpp

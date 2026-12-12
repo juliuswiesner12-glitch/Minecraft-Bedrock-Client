@@ -138,6 +138,15 @@ internal sealed class ReplaySession
         return new GamePacket(85, writer.ToArray());
     }
 
+    /// <summary>"Disconnect" ohne Fehlerbildschirm: Das Spiel geht direkt zurück ins Hauptmenü.</summary>
+    public static GamePacket DisconnectPacket()
+    {
+        var writer = new ByteWriter(4);
+        writer.VarUInt32(0); // Grund: "unbekannt" (ZigZag von 0)
+        writer.VarUInt32(1); // 1 = Fehlerbildschirm ausblenden, dann folgt keine Nachricht
+        return new GamePacket(PacketIds.Disconnect, writer.ToArray());
+    }
+
     /// <summary>Sendet ein einzelnes Paket sofort (z. B. Transfer).</summary>
     public void SendNow(GamePacket packet) => _send(GameBatch.Encode([packet], _compression, _compressionThreshold));
 
