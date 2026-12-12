@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <unknwn.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -42,12 +43,15 @@ namespace bc::input
         constexpr int kReadingGetInputKind = 3;        // v0 und v2
         constexpr int kReadingGetTimestampV0 = 5;      // v0 hat davor GetSequenceNumber
         constexpr int kReadingGetTimestampV2 = 4;
+        constexpr int kReadingGetDeviceV0 = 6;
+        constexpr int kReadingGetDeviceV2 = 5;
         constexpr int kReadingGetMouseStateV0 = 16;
         constexpr int kReadingGetMouseStateV2 = 14;
 
         using GetCurrentReadingFn = HRESULT(STDMETHODCALLTYPE*)(void*, uint32_t, void*, void**);
         using GetInputKindFn = uint32_t(STDMETHODCALLTYPE*)(void*);
         using GetTimestampFn = uint64_t(STDMETHODCALLTYPE*)(void*);
+        using GetDeviceFn = void(STDMETHODCALLTYPE*)(void*, void**);
         using GetMouseStateFn = bool(STDMETHODCALLTYPE*)(void*, void*);
         using InitializeFn = HRESULT(WINAPI*)(REFIID, void**);
         using CreateFn = HRESULT(WINAPI*)(void**);
@@ -69,57 +73,149 @@ namespace bc::input
 
         // ------------------------------------------------------------------
         // Filter: rechnet Scrollen/Bewegung heraus, solange gesperrt wird.
-        // GameInput liefert Summen; wir merken uns, wie viel in der Sperrzeit
-        // dazukam ("Versatz"), und ziehen das ab.
+        //
+        // GameInput liefert Summen ("bisher insgesamt so weit gescrollt"). Wir
+        // merken uns, wie viel in der Sperrzeit dazukam ("Versatz"), und ziehen es ab.
+        //
+        // Wichtig (Test 2: Hotbar sprang 2 Felder):
+        //   - Pro Gerät getrennt rechnen. Jedes Mausgerät hat eigene Summen.
+        //   - Fragt Minecraft eine ältere Ablesung noch einmal ab, bekommt sie
+        //     den Versatz von damals (Verlauf nach Zeitstempel), nicht den
+        //     aktuellen. Sonst sieht Minecraft dazwischen ein "Scrollen".
         // ------------------------------------------------------------------
-        struct Filter
+        struct Offsets
         {
-            SRWLOCK lock = SRWLOCK_INIT;
+            int64_t wheelX = 0, wheelY = 0, posX = 0, posY = 0;
+        };
+
+        struct DeviceFilter
+        {
+            void* device = nullptr;
             bool hasLast = false;
             uint64_t lastTimestamp = 0;
             int64_t lastWheelX = 0, lastWheelY = 0, lastPosX = 0, lastPosY = 0;
-            int64_t offWheelX = 0, offWheelY = 0, offPosX = 0, offPosY = 0;
+            Offsets current;
+            int64_t loggedRaw = 0, loggedOut = 0; // Diagnose
 
-            void Apply(uint64_t timestamp, uint32_t& buttons, int64_t& posX, int64_t& posY, int64_t& wheelX,
-                       int64_t& wheelY)
+            // Verlauf: ab welchem Zeitstempel welcher Versatz galt (Ringpuffer).
+            static constexpr int kHistory = 128;
+            std::array<uint64_t, kHistory> historyTs{};
+            std::array<Offsets, kHistory> history{};
+            int historyCount = 0;
+            int historyNext = 0;
+
+            void Push(uint64_t timestamp)
             {
-                const bool menu = State().menuOpen.load(std::memory_order_relaxed);
-                const bool hideWheel = menu || State().zoomActive.load(std::memory_order_relaxed);
+                historyTs[historyNext] = timestamp;
+                history[historyNext] = current;
+                historyNext = (historyNext + 1) % kHistory;
+                historyCount = std::min(historyCount + 1, kHistory);
+            }
 
-                AcquireSRWLockExclusive(&lock);
-                const bool newer = !hasLast || timestamp > lastTimestamp;
-                if (hasLast && newer)
+            // Versatz, der zum Zeitpunkt "timestamp" galt.
+            Offsets At(uint64_t timestamp) const
+            {
+                const Offsets* best = nullptr;
+                uint64_t bestTs = 0;
+                const Offsets* oldest = nullptr;
+                uint64_t oldestTs = UINT64_MAX;
+                for (int i = 0; i < historyCount; ++i)
+                {
+                    const uint64_t ts = historyTs[i];
+                    if (ts <= timestamp && (!best || ts >= bestTs))
+                    {
+                        best = &history[i];
+                        bestTs = ts;
+                    }
+                    if (ts < oldestTs)
+                    {
+                        oldest = &history[i];
+                        oldestTs = ts;
+                    }
+                }
+                if (best)
+                    return *best;
+                return oldest ? *oldest : current;
+            }
+        };
+
+        SRWLOCK g_filterLock = SRWLOCK_INIT;
+        constexpr int kDevices = 8;
+        std::array<DeviceFilter, kDevices> g_devices;
+        int g_deviceCount = 0;
+        int g_debugLines = 0; // Diagnose-Zeilen in mods.log (begrenzt)
+
+        DeviceFilter& FilterFor(void* device)
+        {
+            for (int i = 0; i < g_deviceCount; ++i)
+                if (g_devices[i].device == device)
+                    return g_devices[i];
+            if (g_deviceCount < kDevices)
+            {
+                g_devices[g_deviceCount].device = device;
+                return g_devices[g_deviceCount++];
+            }
+            return g_devices[kDevices - 1]; // sehr unwahrscheinlich
+        }
+
+        void ApplyFilter(void* device, uint64_t timestamp, uint32_t& buttons, int64_t& posX, int64_t& posY,
+                         int64_t& wheelX, int64_t& wheelY)
+        {
+            const bool menu = State().menuOpen.load(std::memory_order_relaxed);
+            const bool zoom = State().zoomActive.load(std::memory_order_relaxed);
+            const bool hideWheel = menu || zoom;
+
+            AcquireSRWLockExclusive(&g_filterLock);
+            DeviceFilter& f = FilterFor(device);
+            const int64_t rawWheel = wheelY;
+            Offsets use;
+            if (!f.hasLast || timestamp > f.lastTimestamp)
+            {
+                if (f.hasLast)
                 {
                     if (hideWheel)
                     {
-                        offWheelX += wheelX - lastWheelX;
-                        offWheelY += wheelY - lastWheelY;
+                        f.current.wheelX += wheelX - f.lastWheelX;
+                        f.current.wheelY += wheelY - f.lastWheelY;
                     }
                     if (menu)
                     {
-                        offPosX += posX - lastPosX;
-                        offPosY += posY - lastPosY;
+                        f.current.posX += posX - f.lastPosX;
+                        f.current.posY += posY - f.lastPosY;
                     }
                 }
-                if (newer)
-                {
-                    hasLast = true;
-                    lastTimestamp = timestamp;
-                    lastWheelX = wheelX;
-                    lastWheelY = wheelY;
-                    lastPosX = posX;
-                    lastPosY = posY;
-                }
-                wheelX -= offWheelX;
-                wheelY -= offWheelY;
-                posX -= offPosX;
-                posY -= offPosY;
-                ReleaseSRWLockExclusive(&lock);
-
-                if (menu)
-                    buttons = 0;
+                f.hasLast = true;
+                f.lastTimestamp = timestamp;
+                f.lastWheelX = wheelX;
+                f.lastWheelY = wheelY;
+                f.lastPosX = posX;
+                f.lastPosY = posY;
+                f.Push(timestamp);
+                use = f.current;
             }
-        };
+            else
+                use = f.At(timestamp);
+
+            wheelX -= use.wheelX;
+            wheelY -= use.wheelY;
+            posX -= use.posX;
+            posY -= use.posY;
+
+            // Diagnose: die ersten Mausrad-Ablesungen beim Zoomen ins Log.
+            const bool log = zoom && g_debugLines < 40 && (rawWheel != f.loggedRaw || wheelY != f.loggedOut);
+            if (log)
+                ++g_debugLines;
+            f.loggedRaw = rawWheel;
+            f.loggedOut = wheelY;
+            const int deviceIndex = static_cast<int>(&f - g_devices.data());
+            ReleaseSRWLockExclusive(&g_filterLock);
+
+            if (log)
+                log::Info("GameInput-Diagnose: Gerät {} t={} Rad roh={} an Minecraft={}", deviceIndex, timestamp,
+                          rawWheel, wheelY);
+            if (menu)
+                buttons = 0;
+        }
 
         // Bis zu 4 umgeleitete Funktionen (GameInput.dll und GameInputRedist.dll, je v0/v2).
         struct Slot
@@ -127,11 +223,20 @@ namespace bc::input
             void* target = nullptr;
             GetMouseStateFn original = nullptr;
             int version = 0;
-            Filter filter;
         };
         constexpr int kSlots = 4;
         std::array<Slot, kSlots> g_slots;
         std::atomic<bool> g_usedByGame{false};
+
+        // Zu welchem Gerät gehört die Ablesung? Nur der Zeiger zählt (als Schlüssel).
+        void* DeviceOf(void* reading, int index)
+        {
+            IUnknown* device = nullptr;
+            VirtualFunction<GetDeviceFn>(reading, index)(reading, reinterpret_cast<void**>(&device));
+            if (device)
+                device->Release(); // GetDevice zählt hoch; das Gerät lebt trotzdem weiter
+            return device;
+        }
 
         template <int Index>
         bool STDMETHODCALLTYPE GetMouseStateDetour(void* reading, void* state)
@@ -148,13 +253,15 @@ namespace bc::input
             {
                 auto* s = static_cast<MouseStateV2*>(state);
                 const uint64_t ts = VirtualFunction<GetTimestampFn>(reading, kReadingGetTimestampV2)(reading);
-                slot.filter.Apply(ts, s->buttons, s->positionX, s->positionY, s->wheelX, s->wheelY);
+                void* device = DeviceOf(reading, kReadingGetDeviceV2);
+                ApplyFilter(device, ts, s->buttons, s->positionX, s->positionY, s->wheelX, s->wheelY);
             }
             else
             {
                 auto* s = static_cast<MouseStateV0*>(state);
                 const uint64_t ts = VirtualFunction<GetTimestampFn>(reading, kReadingGetTimestampV0)(reading);
-                slot.filter.Apply(ts, s->buttons, s->positionX, s->positionY, s->wheelX, s->wheelY);
+                void* device = DeviceOf(reading, kReadingGetDeviceV0);
+                ApplyFilter(device, ts, s->buttons, s->positionX, s->positionY, s->wheelX, s->wheelY);
             }
             return ok;
         }

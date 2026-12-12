@@ -104,7 +104,8 @@ namespace bc::input
             bool active = false;
             unsigned cycle = 0;
             LARGE_INTEGER lastStep{};
-            double restX = 0, restY = 0; // noch nicht weitergegebene Bewegung
+            double restX = 0, restY = 0;   // Stufe 1: noch nicht angelaufene Bewegung
+            double rest2X = 0, rest2Y = 0; // Stufe 2: angelaufen, gleitet noch nach
             double fracX = 0, fracY = 0; // Nachkommastellen
             LONG lastDx = 0, lastDy = 0; // echte Abweichung beim letzten Aufruf
             LONG outX = 0, outY = 0;     // was Minecraft in diesem Schritt sieht
@@ -168,12 +169,22 @@ namespace bc::input
             {
                 const double dt = std::clamp(SecondsSince(g_camera.lastStep, true), 0.0, 0.1);
                 g_camera.cycle = cycle;
-                // smoothing = wie schnell die Kamera folgt (1/s); 0 = sofort.
-                const double share = smoothing > 0.0f ? 1.0 - std::exp(-dt * smoothing) : 1.0;
-                const double moveX = g_camera.restX * share;
-                const double moveY = g_camera.restY * share;
-                g_camera.restX -= moveX;
-                g_camera.restY -= moveY;
+                // Zwei Stufen hintereinander, damit die Kamera sanft anläuft (Stufe 1, "ramp")
+                // und danach weich ausgleitet (Stufe 2, "smoothing"). Beide geben insgesamt
+                // genau die echte Bewegung weiter, nur zeitlich verteilt. 0 = Stufe aus.
+                const float ramp = State().zoomCameraRamp.load(std::memory_order_relaxed);
+                const double share1 = ramp > 0.0f ? 1.0 - std::exp(-dt * ramp) : 1.0;
+                const double share2 = smoothing > 0.0f ? 1.0 - std::exp(-dt * smoothing) : 1.0;
+                const double stage1X = g_camera.restX * share1;
+                const double stage1Y = g_camera.restY * share1;
+                g_camera.restX -= stage1X;
+                g_camera.restY -= stage1Y;
+                g_camera.rest2X += stage1X;
+                g_camera.rest2Y += stage1Y;
+                const double moveX = g_camera.rest2X * share2;
+                const double moveY = g_camera.rest2Y * share2;
+                g_camera.rest2X -= moveX;
+                g_camera.rest2Y -= moveY;
                 g_camera.fracX += moveX;
                 g_camera.fracY += moveY;
                 g_camera.outX = static_cast<LONG>(std::lround(g_camera.fracX));

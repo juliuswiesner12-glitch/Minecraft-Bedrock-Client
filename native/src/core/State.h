@@ -21,9 +21,11 @@ namespace bc
         // true, solange die Zoom-Taste gehalten wird. Dann gehört das Mausrad dem Zoom.
         std::atomic<bool> zoomActive{false};
 
-        // Kamera beim Zoomen (siehe mods/Zoom.h): Glättung (0 = aus, sonst wie schnell die
-        // Kamera der Maus folgt) und Faktor für die Mausempfindlichkeit (1 = unverändert).
+        // Kamera beim Zoomen (siehe mods/Zoom.h): Cinematic-Glättung (0 = aus, sonst wie
+        // schnell die Kamera nachzieht, 1/s), Anlauf (0 = sofort, sonst wie schnell sie
+        // anläuft, 1/s) und Faktor für die Mausempfindlichkeit (1 = unverändert).
         std::atomic<float> zoomCameraSmoothing{0.0f};
+        std::atomic<float> zoomCameraRamp{0.0f};
         std::atomic<float> zoomSensitivity{1.0f};
 
         // Button "Mods" im Start-/Pause-Menü (siehe mods/MenuButton.h). Der Zeichen-Thread
