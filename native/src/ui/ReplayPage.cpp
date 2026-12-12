@@ -137,10 +137,16 @@ namespace bc::ui
             }
         }
 
+        // Seit wann Minecraft sich verbinden soll (für den Hinweis "Passiert nichts?").
+        std::chrono::steady_clock::time_point g_connectingSince;
+        bool g_wasConnecting = false;
+
         void DrawPlayer()
         {
             ImGui::TextDisabled("%s", Tr("WATCH REPLAYS", "REPLAYS ANSCHAUEN"));
             const player::Status status = player::GetStatus();
+            if (status.state != player::State::Connecting)
+                g_wasConnecting = false;
             switch (status.state)
             {
             case player::State::Idle:
@@ -152,11 +158,29 @@ namespace bc::ui
                 break;
 
             case player::State::Connecting:
+            {
+                if (!g_wasConnecting)
+                    g_connectingSince = std::chrono::steady_clock::now();
+                g_wasConnecting = true;
+
                 ImGui::TextColored(Accent(), "%s", Tr("Minecraft is connecting to the replay ...",
                                                       "Minecraft verbindet sich mit dem Replay ..."));
                 ImGui::TextWrapped("%s", Tr("If Minecraft asks whether you trust the server, confirm it (it is your own PC).",
                                             "Fragt Minecraft, ob du dem Server vertraust: bestätigen (es ist dein eigener PC)."));
+                if (std::chrono::steady_clock::now() - g_connectingSince > std::chrono::seconds(8))
+                {
+                    ImGui::Spacing();
+                    ImGui::TextWrapped("%s", Tr("Nothing happening? Try again, or add the server by hand under Play > Servers:",
+                                                "Passiert nichts? Nochmal versuchen, oder unter Spielen > Server von Hand hinzufügen:"));
+                    ImGui::Text("127.0.0.1 : %d", status.port);
+                    if (ImGui::Button(Tr("Connect again", "Erneut verbinden")))
+                    {
+                        player::Reconnect();
+                        g_connectingSince = std::chrono::steady_clock::now();
+                    }
+                }
                 break;
+            }
 
             case player::State::Playing:
                 ImGui::Text("%s", status.name.c_str());

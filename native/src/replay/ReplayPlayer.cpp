@@ -104,6 +104,7 @@ namespace bc::replay::player
             std::string state, phase, message;
             bool connected = false, paused = false;
             double position = 0, duration = 0, speed = 1, pending = -1;
+            int port = 0;
         };
 
         HostStatus ParseStatus(const std::string& line)
@@ -131,6 +132,7 @@ namespace bc::replay::player
                     else if (key == "dur") result.duration = number;
                     else if (key == "speed") result.speed = number;
                     else if (key == "pending") result.pending = number;
+                    else if (key == "port") result.port = static_cast<int>(number);
                 }
                 start = end + 1;
             }
@@ -296,6 +298,7 @@ namespace bc::replay::player
                 g_status.paused = host.paused;
                 g_status.pendingSeek = host.pending;
                 g_status.finished = host.phase == "finished";
+                g_status.port = host.port;
                 if (host.state == "error")
                 {
                     g_status.state = State::Failed;
@@ -384,6 +387,7 @@ namespace bc::replay::player
     void SetSpeed(double speed) { Enqueue("speed " + Number(speed)); }
     void Seek(double seconds) { Enqueue("seek " + Number(seconds)); }
     void SeekBy(double seconds) { Enqueue("seekby " + Number(seconds)); }
+    void Reconnect() { Enqueue("connect"); }
 
     void Leave()
     {

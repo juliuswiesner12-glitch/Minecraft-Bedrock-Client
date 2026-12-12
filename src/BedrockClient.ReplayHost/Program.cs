@@ -131,6 +131,7 @@ internal static class Program
                     }
                     catch (Exception ex) when (ex is OperationCanceledException or IOException)
                     {
+                        Log($"Verbindung zur Mod beendet ({ex.GetType().Name}).");
                         break;
                     }
                     if (line is null)
@@ -138,7 +139,7 @@ internal static class Program
                         Log("Die Mod hat die Verbindung geschlossen.");
                         break;
                     }
-                    var answer = ReplayControl.Handle(_server, line, _state, _message);
+                    var answer = Answer(line);
                     try
                     {
                         writer.WriteLine(answer);
@@ -149,6 +150,7 @@ internal static class Program
                     }
                     if (line.Trim().Equals("leave", StringComparison.OrdinalIgnoreCase))
                     {
+                        Log("Die Mod beendet das Replay.");
                         Thread.Sleep(500); // Disconnect-Paket rausgehen lassen
                         break;
                     }
@@ -175,8 +177,7 @@ internal static class Program
                 _state = "ready";
                 if (!options.NoOpen)
                 {
-                    Log($"Verbinde Minecraft: {server.ConnectUri}");
-                    using var _ = Process.Start(new ProcessStartInfo(server.ConnectUri) { UseShellExecute = true });
+                    OpenInMinecraft();
                 }
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
@@ -186,6 +187,59 @@ internal static class Program
                 _state = "error";
                 Log($"Fehler: {_message}");
             }
+        }
+
+        /// <summary>
+        /// Öffnet den minecraft://connect-Link.
+        /// </summary>
+        /// <remarks>
+        /// Über explorer.exe statt direkt: Dieses Programm wurde aus Minecraft heraus gestartet und hängt in dessen
+        /// Job-Objekt. Direkt geöffnet, würde auch der Link-Empfänger von Minecraft darin landen, und der kommt
+        /// dann nicht beim laufenden Spiel an (bei Frank getestet: nichts passiert). explorer.exe reicht den Link an
+        /// die laufende Windows-Oberfläche weiter, die ihn außerhalb des Jobs öffnet, wie ein Klick im Browser.
+        /// </remarks>
+        private void OpenInMinecraft()
+        {
+            if (_server is not { } server)
+            {
+                return;
+            }
+            Log($"Verbinde Minecraft: {server.ConnectUri}");
+            try
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    var info = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"))
+                    {
+                        UseShellExecute = false,
+                    };
+                    info.ArgumentList.Add(server.ConnectUri);
+                    using var _ = Process.Start(info);
+                }
+                else
+                {
+                    using var _ = Process.Start(new ProcessStartInfo(server.ConnectUri) { UseShellExecute = true });
+                }
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                Log($"Link ließ sich nicht öffnen: {ex.Message}");
+            }
+        }
+
+        /// <summary>Befehl der Mod beantworten. "connect" öffnet den Link erneut, alles andere: <see cref="ReplayControl"/>.</summary>
+        private string Answer(string line)
+        {
+            if (line.Trim().Equals("connect", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_server is null)
+                {
+                    return "error Replay ist noch nicht bereit";
+                }
+                OpenInMinecraft();
+                return "ok";
+            }
+            return ReplayControl.Handle(_server, line, _state, _message);
         }
 
         private void StartBridge(int port)

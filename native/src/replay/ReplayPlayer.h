@@ -52,6 +52,7 @@ namespace bc::replay::player
         double pendingSeek = -1.0; // >= 0: Minecraft verbindet sich gerade neu (Zurückspulen)
         bool paused = false;
         bool finished = false;     // alle Pakete gesendet
+        int port = 0;              // Port des Replay-Servers (zum manuellen Eintragen)
         std::string name;          // Name der Aufnahme
         std::string message;       // Fehlertext (bei Failed)
     };
@@ -63,6 +64,9 @@ namespace bc::replay::player
     void SetSpeed(double speed);
     void Seek(double seconds);
     void SeekBy(double seconds);
+
+    // Öffnet den Verbindungs-Link noch einmal (falls Minecraft sich nicht von selbst verbunden hat).
+    void Reconnect();
 
     // Replay beenden: Minecraft geht zurück ins Hauptmenü, das Programm beendet sich.
     void Leave();
