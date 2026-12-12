@@ -261,6 +261,10 @@ public sealed class ReplayServer : IDisposable
                         Write($"Spiel spricht RakNet-Version {protocol}, erwartet {RakNetIds.ProtocolVersion}.");
                         return;
                     }
+                    if (_pingedFrom.Add("ocr1:" + from))
+                    {
+                        Write($"Minecraft beginnt den Verbindungsaufbau ({from}, Paketgröße {data.Length + RakNetIds.UdpIpHeaderSize}).");
+                    }
                     // Das Spiel füllt die Anfrage mit Nullen auf: Ihre Größe (+ IP/UDP-Kopf) ist die gewünschte MTU.
                     var mtu = Math.Clamp(data.Length + RakNetIds.UdpIpHeaderSize, RakNetIds.MinMtu, RakNetIds.MaxMtu);
                     var reply1 = new ByteWriter(28);
