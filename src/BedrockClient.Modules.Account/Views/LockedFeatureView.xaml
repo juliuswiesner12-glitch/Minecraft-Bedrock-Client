@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:BedrockClient.Modules.Account.ViewModels"
+             xmlns:loc="clr-namespace:BedrockClient.UI.Localization;assembly=BedrockClient.UI"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:LockedFeatureViewModel}"
              d:DesignWidth="900" d:DesignHeight="600">
@@ -18,7 +19,8 @@
                     <TextBlock Text="&#xE72E;" FontSize="26" Style="{DynamicResource IconText}" Foreground="{DynamicResource AccentBrush}" />
                 </Border>
                 <TextBlock Margin="0,18,0,0" HorizontalAlignment="Center" Style="{DynamicResource SectionTitleText}">
-                    <Run Text="{Binding ModuleName, Mode=OneWay}" /><Run Text=" ist eine Premium-Funktion" />
+                    <Run Text="{Binding ModuleName, Mode=OneWay}" /><Run Text="{loc:Tr Locked.IsPremiumSuffix}" />
+
                 </TextBlock>
                 <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
                            Style="{DynamicResource BodyText}" Text="{Binding Hint}" />

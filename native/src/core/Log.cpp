@@ -17,7 +17,7 @@ namespace bc::log
     void Start()
     {
         std::scoped_lock lock(g_mutex);
-        std::ofstream(paths::LogFile(), std::ios::trunc) << "--- Bedrock Client Mods ---\n";
+        std::ofstream(paths::LogFile(), std::ios::trunc) << "--- Kairo Client Mods ---\n";
     }
 
     void Write(const std::string& message)

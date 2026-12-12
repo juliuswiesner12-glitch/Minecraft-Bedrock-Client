@@ -132,11 +132,11 @@ namespace bc::mods
 
     void HudMod::DrawStyleSettings()
     {
-        ImGui::SliderFloat("Größe", &m_scale, 0.5f, 2.5f, "%.1fx");
-        ui::ColorEdit("Textfarbe", &m_textColor);
-        ui::ToggleRow("Hintergrund", &m_background);
+        ImGui::SliderFloat(ui::Tr("Size", "Größe"), &m_scale, 0.5f, 2.5f, "%.1fx");
+        ui::ColorEdit(ui::Tr("Text color", "Textfarbe"), &m_textColor);
+        ui::ToggleRow(ui::Tr("Background", "Hintergrund"), &m_background);
         if (m_background)
-            ImGui::SliderFloat("Deckkraft", &m_backgroundAlpha, 0.05f, 1.0f, "%.2f");
+            ImGui::SliderFloat(ui::Tr("Opacity", "Deckkraft"), &m_backgroundAlpha, 0.05f, 1.0f, "%.2f");
     }
 
     void HudMod::OnRender()

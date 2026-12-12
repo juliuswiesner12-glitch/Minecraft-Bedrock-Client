@@ -1,4 +1,5 @@
 using BedrockClient.Core.Hosting;
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Settings;
 using BedrockClient.Core.Tests.TestDoubles;
 using BedrockClient.Core.Theming;
@@ -120,7 +121,37 @@ public sealed class JsonSettingsServiceTests : IDisposable
         Assert.Equal(ThemeKind.Emerald, service.Current.Theme);
         Assert.Equal(AppSettings.DefaultAccentColor, service.Current.AccentColor);
         Assert.Equal("dashboard", service.Current.StartModuleId);
+        Assert.Equal(AppLanguage.English, service.Current.Language); // ältere Dateien: Englisch
     }
+
+    [Fact]
+    public void Language_IsSavedAndKeptOnReset()
+    {
+        var service = new JsonSettingsService(_paths);
+        service.Load();
+        service.Update(s => s.Language = AppLanguage.German);
+
+        var reloaded = new JsonSettingsService(_paths);
+        reloaded.Load();
+        Assert.Equal(AppLanguage.German, reloaded.Current.Language);
+
+        // Zurücksetzen betrifft Darstellung und Start, die Sprache bleibt.
+        reloaded.ResetToDefaults();
+        Assert.Equal(AppLanguage.German, reloaded.Current.Language);
+    }
+
+    [Fact]
+    public void Load_WithUnknownLanguage_FallsBackToEnglish()
+    {
+        Directory.CreateDirectory(_paths.DataDirectory);
+        File.WriteAllText(_paths.SettingsFile, """{ "language": 42 }""");
+        var service = new JsonSettingsService(_paths);
+
+        service.Load();
+
+        Assert.Equal(AppLanguage.English, service.Current.Language);
+    }
+
 
     [Fact]
     public void ResetToDefaults_RestoresDefaultValues()

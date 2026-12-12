@@ -59,11 +59,12 @@ h1, h2, h3 { line-height: 1.15; margin: 0 0 .5em; }
 .nav__links { display: flex; gap: 24px; margin-left: auto; color: var(--text-2); font-size: 15px; }
 .nav__links a:hover { color: var(--text); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; }
+/* Kairo-Logo (logo.svg = Kopie von assets/brand/kairo-logo.svg) */
 .brand__logo {
-  width: 26px; height: 26px; border-radius: 7px;
-  background: linear-gradient(135deg, var(--accent), #1f8f55);
-  box-shadow: inset 0 0 0 5px rgba(0, 0, 0, .25);
+  width: 28px; height: 28px;
+  background: url("logo.svg") center / contain no-repeat;
 }
+
 
 /* ---------- Hero ---------- */
 .hero {
@@ -92,7 +93,8 @@ h1, h2, h3 { line-height: 1.15; margin: 0 0 .5em; }
 .mock__titlebar span { width: 10px; height: 10px; border-radius: 50%; background: var(--hover); }
 .mock__body { display: grid; grid-template-columns: 140px 1fr; min-height: 330px; }
 .mock__sidebar { padding: 14px 10px; border-right: 1px solid var(--line); font-size: 13px; color: var(--text-2); }
-.mock__logo { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); margin: 0 0 16px 6px; }
+.mock__logo { width: 28px; height: 28px; background: url("logo.svg") center / contain no-repeat; margin: 0 0 16px 6px; }
+
 .mock__nav { padding: 7px 10px; border-radius: 7px; margin-bottom: 2px; }
 .mock__nav.is-active { background: var(--accent-subtle); color: var(--accent); font-weight: 600; }
 .mock__content { background: var(--bg); padding: 18px; }

@@ -10,7 +10,9 @@ namespace bc::mods
     class SessionTimer final : public HudMod
     {
     public:
-        SessionTimer() : HudMod("session", "Spielzeit", "Zeigt, wie lange du schon spielst.", {10.0f, 130.0f}) {}
+        SessionTimer() : HudMod("session", {"Play time", "Spielzeit"},
+                                      {"Shows how long you have been playing.", "Zeigt, wie lange du schon spielst."},
+                                      {10.0f, 130.0f}) {}
 
         void OnSettings() override;
 

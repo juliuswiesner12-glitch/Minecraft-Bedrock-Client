@@ -7,7 +7,9 @@ namespace bc::mods
     class CpsCounter final : public HudMod
     {
     public:
-        CpsCounter() : HudMod("cps", "CPS-Anzeige", "Zeigt deine Klicks pro Sekunde (links | rechts).", {10.0f, 40.0f}) {}
+        CpsCounter() : HudMod("cps", {"CPS counter", "CPS-Anzeige"},
+                                    {"Shows your clicks per second (left | right).", "Zeigt deine Klicks pro Sekunde (links | rechts)."},
+                                    {10.0f, 40.0f}) {}
 
         void OnSettings() override;
         void Load(const Config& config) override;

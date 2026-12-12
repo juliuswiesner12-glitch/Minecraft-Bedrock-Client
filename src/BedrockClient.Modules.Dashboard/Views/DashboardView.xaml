@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:BedrockClient.Modules.Dashboard.ViewModels"
              xmlns:conv="clr-namespace:BedrockClient.UI.Converters;assembly=BedrockClient.UI"
+             xmlns:loc="clr-namespace:BedrockClient.UI.Localization;assembly=BedrockClient.UI"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:DashboardViewModel}"
              d:DesignWidth="900" d:DesignHeight="700">
@@ -16,26 +17,55 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="40,32,40,40" MaxWidth="1100">
 
-            <!-- Kopfbereich -->
-            <TextBlock Text="{Binding TodayText}" Style="{DynamicResource CaptionText}" />
-            <TextBlock Margin="0,4,0,0" Style="{DynamicResource PageTitleText}">
-                <Run Text="{Binding Greeting, Mode=OneWay}" /><Run Text="!" />
-            </TextBlock>
-            <TextBlock Margin="0,6,0,0"
-                       Style="{DynamicResource BodyText}"
-                       Text="Willkommen im Bedrock Client. Hier entsteht deine Zentrale für die Bedrock-PvP-Community." />
+            <!-- Kopfbereich: Begrüßung mit Kairo-Logo -->
+            <Border Style="{DynamicResource CardStyle}" Padding="28,24" ClipToBounds="True">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Großes K als dezente Deko im Hintergrund -->
+                    <ContentControl Grid.Column="1" Style="{StaticResource KairoLogoMark}"
+                                    Width="150" Height="150" Margin="0,-40,-24,-40" Opacity="0.12"
+                                    VerticalAlignment="Center" />
+
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ContentControl Style="{StaticResource KairoLogoBadge}" Width="44" Height="44" />
+                            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding TodayText}" Style="{DynamicResource CaptionText}" />
+                                <TextBlock Style="{DynamicResource PageTitleText}">
+                                    <Run Text="{Binding Greeting, Mode=OneWay}" /><Run Text="!" />
+                                </TextBlock>
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Margin="0,14,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap"
+                                   Text="{loc:Tr Dashboard.Welcome}" />
+                        <Button Margin="0,18,0,0" HorizontalAlignment="Left" Padding="20,10"
+                                Style="{DynamicResource PrimaryButton}"
+                                Command="{Binding OpenLauncherCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE768;" Style="{DynamicResource IconText}" FontSize="14"
+                                           Foreground="{DynamicResource AccentForegroundBrush}" />
+                                <TextBlock Margin="8,0,0,0" Text="{loc:Tr Dashboard.PlayNow}" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
 
             <!-- Status-Kacheln -->
-            <UniformGrid Margin="0,28,0,0" Columns="3">
+            <UniformGrid Margin="0,16,0,0" Columns="3">
                 <Border Style="{DynamicResource CardStyle}" Margin="0,0,12,0">
                     <StackPanel>
-                        <TextBlock Text="Version" Style="{DynamicResource CaptionText}" />
+                        <TextBlock Text="{loc:Tr Dashboard.Version}" Style="{DynamicResource CaptionText}" />
                         <TextBlock Margin="0,6,0,0" Text="{Binding AppVersion}" Style="{DynamicResource SectionTitleText}" FontSize="22" />
                     </StackPanel>
                 </Border>
                 <Border Style="{DynamicResource CardStyle}" Margin="6,0">
                     <StackPanel>
-                        <TextBlock Text="Theme" Style="{DynamicResource CaptionText}" />
+                        <TextBlock Text="{loc:Tr Dashboard.Theme}" Style="{DynamicResource CaptionText}" />
                         <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
                             <Ellipse Width="14" Height="14" Margin="0,0,10,0" VerticalAlignment="Center"
                                      Fill="{Binding AccentColor, Converter={StaticResource HexToBrush}}" />
@@ -45,14 +75,14 @@
                 </Border>
                 <Border Style="{DynamicResource CardStyle}" Margin="12,0,0,0">
                     <StackPanel>
-                        <TextBlock Text="Geladene Module" Style="{DynamicResource CaptionText}" />
+                        <TextBlock Text="{loc:Tr Dashboard.LoadedModules}" Style="{DynamicResource CaptionText}" />
                         <TextBlock Margin="0,6,0,0" Text="{Binding Modules.Count}" Style="{DynamicResource SectionTitleText}" FontSize="22" />
                     </StackPanel>
                 </Border>
             </UniformGrid>
 
             <!-- Module -->
-            <TextBlock Margin="0,32,0,12" Text="Module" Style="{DynamicResource SectionTitleText}" />
+            <TextBlock Margin="0,32,0,12" Text="{loc:Tr Dashboard.Modules}" Style="{DynamicResource SectionTitleText}" />
             <ItemsControl ItemsSource="{Binding Modules}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -72,7 +102,7 @@
             </ItemsControl>
 
             <!-- Ausblick -->
-            <TextBlock Margin="0,22,0,12" Text="Demnächst" Style="{DynamicResource SectionTitleText}" />
+            <TextBlock Margin="0,22,0,12" Text="{loc:Tr Dashboard.ComingSoon}" Style="{DynamicResource SectionTitleText}" />
             <ItemsControl ItemsSource="{Binding Roadmap}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -89,7 +119,7 @@
                                 </Border>
                                 <TextBlock Margin="0,14,0,0" Text="{Binding Title}" Style="{DynamicResource SectionTitleText}" />
                                 <TextBlock Margin="0,4,0,0" Text="{Binding Description}" Style="{DynamicResource BodyText}" />
-                                <TextBlock Margin="0,12,0,0" Text="GEPLANT" Style="{DynamicResource CaptionText}" FontWeight="SemiBold" />
+                                <TextBlock Margin="0,12,0,0" Text="{loc:Tr Dashboard.Planned}" Style="{DynamicResource CaptionText}" FontWeight="SemiBold" />
                             </StackPanel>
                         </Border>
                     </DataTemplate>
@@ -101,7 +131,8 @@
                     Command="{Binding OpenSettingsCommand}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE713;" Style="{DynamicResource IconText}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" />
-                    <TextBlock Margin="8,0,0,0" Text="Einstellungen öffnen" />
+                    <TextBlock Margin="8,0,0,0" Text="{loc:Tr Dashboard.OpenSettings}" />
+
                 </StackPanel>
             </Button>
         </StackPanel>

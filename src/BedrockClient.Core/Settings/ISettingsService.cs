@@ -15,6 +15,6 @@ public interface ISettingsService
     /// <summary>Ändert Einstellungen, speichert sie sofort und benachrichtigt alle Abonnenten.</summary>
     void Update(Action<AppSettings> change);
 
-    /// <summary>Setzt alle Einstellungen auf die Standardwerte zurück.</summary>
+    /// <summary>Setzt die Einstellungen auf die Standardwerte zurück (die Sprache bleibt erhalten).</summary>
     void ResetToDefaults();
 }

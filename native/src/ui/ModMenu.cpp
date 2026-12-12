@@ -3,7 +3,7 @@
 //
 // Aufbau:
 //   ┌────────────────────────────────────────────────────────────┐
-//   │ BEDROCK CLIENT                                  Esc  [X]   │
+//   │ KAIRO CLIENT                                    Esc  [X]   │
 //   ├──────────────┬─────────────────────────────────────────────┤
 //   │ [Suchen...]  │  Zoom                         [Schalter]    │
 //   │ ANZEIGE      │  Taste halten zum Heranzoomen ...           │
@@ -16,6 +16,8 @@
 //   └──────────────┴─────────────────────────────────────────────┘
 // Links die Mods (nach Gruppen), rechts nur die Einstellungen der gewählten.
 // Neue Mods erscheinen automatisch in der richtigen Gruppe (Mod::GetCategory).
+// Alle Texte gibt es auf Englisch und Deutsch (ui::Tr). Die Sprache kommt aus der App
+// und wird bei jedem Öffnen des Menüs neu gelesen.
 // ===========================================================================
 #include "ui/ModMenu.h"
 
@@ -24,6 +26,7 @@
 #include "game/GameVersion.h"
 #include "mods/ModManager.h"
 #include "ui/KeyNames.h"
+#include "ui/Lang.h"
 #include "ui/Style.h"
 #include "ui/Widgets.h"
 
@@ -46,11 +49,26 @@ namespace bc::ui
         {
             switch (category)
             {
-            case mods::Category::Hud: return "ANZEIGE";
-            case mods::Category::Visual: return "GRAFIK";
-            case mods::Category::Utility: return "KOMFORT";
+            case mods::Category::Hud: return Tr("HUD", "ANZEIGE");
+            case mods::Category::Visual: return Tr("VISUAL", "GRAFIK");
+            case mods::Category::Utility: return Tr("UTILITY", "KOMFORT");
             }
             return "";
+        }
+
+        // Status eines Spiel-Hooks für die Tabelle auf der Seite "Allgemein".
+        // (game::StateText liefert den deutschen Text fürs Protokoll.)
+        const char* HookStateText(game::HookState state)
+        {
+            switch (state)
+            {
+            case game::HookState::Active: return Tr("active", "aktiv");
+            case game::HookState::NotFound: return Tr("not found", "nicht gefunden");
+            case game::HookState::Failed: return Tr("failed to hook", "Fehler beim Einhängen");
+            case game::HookState::Disabled: return Tr("turned off", "abgeschaltet");
+            case game::HookState::Skipped: return Tr("skipped", "übersprungen");
+            }
+            return "?";
         }
 
         bool MatchesSearch(const std::string& name)
@@ -91,7 +109,7 @@ namespace bc::ui
         void DrawSidebar()
         {
             ImGui::SetNextItemWidth(-1);
-            ImGui::InputTextWithHint("##search", "Mods suchen …", g_search, sizeof(g_search));
+            ImGui::InputTextWithHint("##search", Tr("Search mods …", "Mods suchen …"), g_search, sizeof(g_search));
             ImGui::Spacing();
 
             const auto& all = mods::Manager().All();
@@ -109,14 +127,14 @@ namespace bc::ui
                         ImGui::TextDisabled("%s", CategoryTitle(category));
                         headerShown = true;
                     }
-                    SidebarEntry(mod->Name().c_str(), g_selected == i, &mod->enabled, i);
+                    SidebarEntry(mod->Name(), g_selected == i, &mod->enabled, i);
                 }
             }
 
             ImGui::Spacing();
             ImGui::Separator();
             ImGui::Spacing();
-            SidebarEntry("Allgemein", g_selected == kGeneralPage, nullptr, kGeneralPage);
+            SidebarEntry(Tr("General", "Allgemein"), g_selected == kGeneralPage, nullptr, kGeneralPage);
         }
 
         void DrawModPage(mods::Mod& mod)
@@ -124,7 +142,7 @@ namespace bc::ui
             auto& state = State();
 
             ImGui::PushFont(nullptr, 26.0f);
-            ImGui::TextUnformatted(mod.Name().c_str());
+            ImGui::TextUnformatted(mod.Name());
             ImGui::PopFont();
 
             // Hauptschalter rechts neben dem Titel.
@@ -135,7 +153,7 @@ namespace bc::ui
                 state.saveRequested = true;
 
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::TextWrapped("%s", mod.Description().c_str());
+            ImGui::TextWrapped("%s", mod.Description());
             ImGui::PopStyleColor();
 
             ImGui::Spacing();
@@ -146,17 +164,19 @@ namespace bc::ui
             const float before = ImGui::GetCursorPosY();
             mod.OnSettings();
             if (ImGui::GetCursorPosY() == before)
-                ImGui::TextDisabled("Für diesen Mod gibt es keine weiteren Einstellungen.");
+                ImGui::TextDisabled("%s", Tr("This mod has no further settings.",
+                                             "Für diesen Mod gibt es keine weiteren Einstellungen."));
 
             if (auto* hud = dynamic_cast<mods::HudMod*>(&mod))
             {
                 ImGui::Spacing();
                 ImGui::Separator();
                 ImGui::Spacing();
-                ImGui::TextDisabled("AUSSEHEN");
+                ImGui::TextDisabled("%s", Tr("APPEARANCE", "AUSSEHEN"));
                 hud->DrawStyleSettings();
                 ImGui::Spacing();
-                ImGui::TextDisabled("Tipp: Solange das Menü offen ist, kannst du die Anzeige mit der Maus verschieben.");
+                ImGui::TextDisabled("%s", Tr("Tip: While the menu is open, you can drag the display with the mouse.",
+                                             "Tipp: Solange das Menü offen ist, kannst du die Anzeige mit der Maus verschieben."));
             }
         }
 
@@ -165,7 +185,7 @@ namespace bc::ui
             auto& state = State();
 
             ImGui::PushFont(nullptr, 26.0f);
-            ImGui::TextUnformatted("Allgemein");
+            ImGui::TextUnformatted(Tr("General", "Allgemein"));
             ImGui::PopFont();
             ImGui::Spacing();
 
@@ -173,13 +193,13 @@ namespace bc::ui
             ImGui::AlignTextToFramePadding();
             if (state.waitingForKeybind)
             {
-                ImGui::TextColored(Accent(), "Drücke eine Taste … (Esc = abbrechen)");
+                ImGui::TextColored(Accent(), "%s", Tr("Press a key … (Esc = cancel)", "Drücke eine Taste … (Esc = abbrechen)"));
             }
             else
             {
-                ImGui::Text("Menü-Taste: %s", KeyName(state.menuKey).c_str());
+                ImGui::Text("%s %s", Tr("Menu key:", "Menü-Taste:"), KeyName(state.menuKey).c_str());
                 ImGui::SameLine();
-                if (ImGui::SmallButton("Ändern"))
+                if (ImGui::SmallButton(Tr("Change", "Ändern")))
                     state.waitingForKeybind = true;
             }
 
@@ -189,13 +209,15 @@ namespace bc::ui
 
             // Hooks in Minecraft-Interna: Hauptschalter + Status.
             auto& manager = mods::Manager();
-            if (ToggleRow("Spiel-Hooks verwenden (Fullbright, FOV-Zoom)", &manager.gameHooksEnabled))
+            if (ToggleRow(Tr("Use game hooks (Fullbright, FOV zoom)", "Spiel-Hooks verwenden (Fullbright, FOV-Zoom)"),
+                          &manager.gameHooksEnabled))
                 state.saveRequested = true;
-            ImGui::TextDisabled("Wirkt ab dem nächsten Start von Minecraft.");
+            ImGui::TextDisabled("%s", Tr("Takes effect the next time Minecraft starts.", "Wirkt ab dem nächsten Start von Minecraft."));
 
             ImGui::Spacing();
             const std::string& version = game::MinecraftVersion();
-            ImGui::Text("Minecraft-Version: %s", version.empty() ? "unbekannt" : version.c_str());
+            ImGui::Text("%s %s", Tr("Minecraft version:", "Minecraft-Version:"),
+                        version.empty() ? Tr("unknown", "unbekannt") : version.c_str());
 
             if (const std::string reason = game::SkipReason(); !reason.empty())
             {
@@ -206,7 +228,7 @@ namespace bc::ui
 
             if (ImGui::BeginTable("##hooks", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV))
             {
-                ImGui::TableSetupColumn("Funktion", ImGuiTableColumnFlags_WidthStretch);
+                ImGui::TableSetupColumn(Tr("Feature", "Funktion"), ImGuiTableColumnFlags_WidthStretch);
                 ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, 160.0f);
                 ImGui::TableHeadersRow();
                 for (const auto& hook : game::Snapshot())
@@ -219,17 +241,25 @@ namespace bc::ui
                     ImGui::TableNextColumn();
                     const bool ok = hook.state == game::HookState::Active;
                     ImGui::TextColored(ok ? Accent() : ImVec4(1.0f, 0.6f, 0.4f, 1.0f), "%s",
-                                       game::StateText(hook.state));
+                                       HookStateText(hook.state));
                 }
                 ImGui::EndTable();
             }
-            ImGui::TextDisabled("Details stehen in %%AppData%%\\BedrockClient\\mods.log.");
+            ImGui::TextDisabled("%s", Tr("Details are in %AppData%\\BedrockClient\\mods.log.",
+                                         "Details stehen in %AppData%\\BedrockClient\\mods.log."));
         }
     }
 
     void DrawModMenu()
     {
         auto& state = State();
+
+        // Beim Öffnen die Sprache neu lesen: Wurde sie in der App geändert, gilt sie sofort.
+        static bool wasOpen = false;
+        if (state.menuOpen && !wasOpen)
+            ReloadLanguage();
+        wasOpen = state.menuOpen;
+
         if (!state.menuOpen)
             return;
 
@@ -253,12 +283,13 @@ namespace bc::ui
         {
             // Kopfzeile: Name links, Hinweis + Schließen rechts. Fenster lässt sich hier verschieben.
             ImGui::PushFont(nullptr, 20.0f);
-            ImGui::TextColored(Accent(), "BEDROCK CLIENT");
+            ImGui::TextColored(Accent(), "KAIRO CLIENT");
             ImGui::PopFont();
             ImGui::SameLine();
             ImGui::TextDisabled("Mods");
 
-            const char* hint = "Esc oder Menü-Taste schließt";
+            const char* hint = Tr("Esc or menu key closes", "Esc oder Menü-Taste schließt");
+
             const float closeWidth = ImGui::GetFrameHeight();
             const float hintWidth = ImGui::CalcTextSize(hint).x;
             ImGui::SameLine(ImGui::GetWindowWidth() - hintWidth - closeWidth - ImGui::GetStyle().WindowPadding.x - 12.0f);

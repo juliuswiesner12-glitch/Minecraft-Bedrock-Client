@@ -18,7 +18,9 @@ namespace bc::mods
     class Zoom final : public Mod
     {
     public:
-        Zoom() : Mod("zoom", "Zoom", "Taste halten zum Heranzoomen. Mausrad ändert die Stärke.") {}
+        Zoom() : Mod("zoom", {"Zoom", "Zoom"},
+                     {"Hold the key to zoom in. The mouse wheel changes the strength.",
+                      "Taste halten zum Heranzoomen. Mausrad ändert die Stärke."}) {}
 
         Category GetCategory() const override { return Category::Visual; }
 

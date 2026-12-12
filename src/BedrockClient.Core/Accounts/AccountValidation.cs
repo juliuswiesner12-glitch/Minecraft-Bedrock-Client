@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using System.Net.Mail;
 using System.Text.RegularExpressions;
 
@@ -22,24 +23,24 @@ public static partial class AccountValidation
     {
         if (string.IsNullOrWhiteSpace(username))
         {
-            return "Bitte gib einen Benutzernamen ein.";
+            return Loc.Get("Validation.Username.Required");
         }
 
         if (username.Length is < MinUsernameLength or > MaxUsernameLength)
         {
-            return $"Der Benutzername muss {MinUsernameLength} bis {MaxUsernameLength} Zeichen lang sein.";
+            return Loc.Format("Validation.Username.Length", MinUsernameLength, MaxUsernameLength);
         }
 
         return UsernamePattern().IsMatch(username)
             ? null
-            : "Erlaubt sind nur Buchstaben (A–Z), Ziffern und Unterstriche.";
+            : Loc.Get("Validation.Username.Chars");
     }
 
     public static string? ValidateEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))
         {
-            return "Bitte gib deine E-Mail-Adresse ein.";
+            return Loc.Get("Validation.Email.Required");
         }
 
         var trimmed = email.Trim();
@@ -47,26 +48,27 @@ public static partial class AccountValidation
                && string.Equals(parsed.Address, trimmed, StringComparison.OrdinalIgnoreCase)
                && parsed.Host.Contains('.', StringComparison.Ordinal)
             ? null
-            : "Das sieht nicht nach einer gültigen E-Mail-Adresse aus.";
+            : Loc.Get("Validation.Email.Invalid");
     }
 
     public static string? ValidatePassword(string? password)
     {
         if (string.IsNullOrEmpty(password) || password.Length < MinPasswordLength)
         {
-            return $"Das Passwort muss mindestens {MinPasswordLength} Zeichen lang sein.";
+            return Loc.Format("Validation.Password.TooShort", MinPasswordLength);
         }
 
         if (password.Length > MaxPasswordLength)
         {
-            return $"Das Passwort darf höchstens {MaxPasswordLength} Zeichen lang sein.";
+            return Loc.Format("Validation.Password.TooLong", MaxPasswordLength);
         }
 
         var hasLetter = password.Any(char.IsLetter);
         var hasDigit = password.Any(char.IsDigit);
         return hasLetter && hasDigit
             ? null
-            : "Das Passwort braucht mindestens einen Buchstaben und eine Ziffer.";
+            : Loc.Get("Validation.Password.LetterAndDigit")
+;
     }
 
     /// <summary>Prüft alle Felder einer Registrierung und liefert die erste Fehlermeldung.</summary>

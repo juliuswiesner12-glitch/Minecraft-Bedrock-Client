@@ -32,10 +32,10 @@ jobs:
       - name: Test
         run: dotnet test BedrockClient.sln --configuration Release --no-build --verbosity normal
 
-      # Fertige App (inkl. mods\BedrockClient.Mods.dll) zum Herunterladen unter "Actions" → Lauf → "Artifacts".
+      # Fertige App (KairoClient.exe inkl. mods\BedrockClient.Mods.dll) zum Herunterladen unter "Actions" → Lauf → "Artifacts".
       - name: App hochladen
         uses: actions/upload-artifact@v4
         with:
-          name: BedrockClient
+          name: KairoClient
           path: src/BedrockClient.App/bin/Release/net10.0-windows/
           if-no-files-found: error

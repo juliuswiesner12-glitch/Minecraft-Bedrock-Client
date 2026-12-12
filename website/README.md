@@ -11,5 +11,8 @@ Zum Ansehen einfach `index.html` im Browser öffnen.
 | Preise / Pakete | `index.html` → Abschnitt `#premium` |
 | Mods | `index.html` → Abschnitt `#mods`, `data-status="live"` oder `"planned"` |
 
-Noch offen: echter Name, Logo, echte Screenshots statt des CSS-Mockups, Impressum/Datenschutz
+Name und Logo stehen fest: **Kairo Client**, Logo in `logo.svg` (Kopie von `assets/brand/kairo-logo.svg`).
+
+Noch offen: echte Screenshots statt des CSS-Mockups,
+ Impressum/Datenschutz
 (in Deutschland Pflicht, sobald die Seite öffentlich ist), Installer-Link, Hosting (z. B. GitHub Pages).

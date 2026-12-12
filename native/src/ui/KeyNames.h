@@ -1,4 +1,6 @@
 #pragma once
+#include "ui/Lang.h"
+
 #include <windows.h>
 
 #include <string>
@@ -12,6 +14,6 @@ namespace bc::ui
         char name[64]{};
         if (scanCode && GetKeyNameTextA(static_cast<LONG>(scanCode << 16), name, sizeof(name)) > 0)
             return name;
-        return "Taste " + std::to_string(virtualKey);
+        return std::string(Tr("Key ", "Taste ")) + std::to_string(virtualKey);
     }
 }

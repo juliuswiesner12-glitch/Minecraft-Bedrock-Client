@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using System.Windows;
 using BedrockClient.App.ViewModels;
 
@@ -22,6 +23,9 @@ public partial class MainWindow : Window
 
         StateChanged += (_, _) => UpdateWindowStateVisuals();
         Loaded += OnLoaded;
+
+        // Der Tooltip des Maximieren-Buttons wird im Code gesetzt, muss also beim Sprachwechsel neu gesetzt werden.
+        Loc.LanguageChanged += (_, _) => UpdateWindowStateVisuals();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -58,6 +62,7 @@ public partial class MainWindow : Window
             : new Thickness(0);
 
         MaximizeButton.Content = maximized ? "" : "";
-        MaximizeButton.ToolTip = maximized ? "Wiederherstellen" : "Maximieren";
+        MaximizeButton.ToolTip = Loc.Get(maximized ? "Window.Restore" : "Window.Maximize");
+
     }
 }

@@ -9,7 +9,8 @@ namespace bc::mods
     class ColorFilter final : public Mod
     {
     public:
-        ColorFilter() : Mod("colorfilter", "Farbfilter", "Sättigung und Kontrast des Spielbilds anpassen.") {}
+        ColorFilter() : Mod("colorfilter", {"Color filter", "Farbfilter"},
+                                  {"Adjust saturation and contrast of the game image.", "Sättigung und Kontrast des Spielbilds anpassen."}) {}
 
         Category GetCategory() const override { return Category::Visual; }
 

@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using System.Windows;
 using System.Windows.Threading;
 using BedrockClient.App.Hosting;
@@ -76,8 +77,9 @@ public partial class App : Application
         _host?.Services.GetService<ILogger<App>>()?.LogError(e.Exception, "Unbehandelter Fehler");
 
         MessageBox.Show(
-            $"Ein unerwarteter Fehler ist aufgetreten:\n\n{e.Exception.Message}",
-            "Bedrock Client",
+            Loc.Format("App.UnexpectedError", e.Exception.Message),
+            Loc.Get("App.Name"),
+
             MessageBoxButton.OK,
             MessageBoxImage.Error);
 

@@ -1,6 +1,5 @@
-using System.Globalization;
 using System.Reflection;
-using BedrockClient.Core.Modules;
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Navigation;
 using BedrockClient.Core.Settings;
 using BedrockClient.Core.Theming;
@@ -10,10 +9,13 @@ using CommunityToolkit.Mvvm.Input;
 namespace BedrockClient.Modules.Dashboard.ViewModels;
 
 /// <summary>ViewModel der Startseite.</summary>
+/// <remarks>
+/// Feste Texte stehen direkt in der View (<c>{loc:Tr …}</c>). Hier entstehen nur Texte, die berechnet werden
+/// (Begrüßung, Datum, Theme-Name). Seiten-ViewModels werden bei jeder Navigation neu erzeugt,
+/// daher reicht es, sie beim Öffnen der Seite in der aktuellen Sprache zu bauen.
+/// </remarks>
 public sealed partial class DashboardViewModel : ObservableObject, INavigationAware
 {
-    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
-
     private readonly INavigationService _navigation;
     private readonly ISettingsService _settings;
 
@@ -49,9 +51,9 @@ public sealed partial class DashboardViewModel : ObservableObject, INavigationAw
     /// <summary>Platzhalter für geplante Funktionen. Sie zeigen, wie neue Module später ins Dashboard passen.</summary>
     public IReadOnlyList<RoadmapItem> Roadmap { get; } =
     [
-        new("", "Server-Favoriten", "Lieblingsserver speichern und Status auf einen Blick sehen."),
-        new("", "Statistiken", "Eigene Sessions und Fortschritte festhalten."),
-        new("", "Community-News", "Neuigkeiten und Events aus der Bedrock-PvP-Szene."),
+        new("", Loc.Get("Dashboard.Roadmap.Servers.Title"), Loc.Get("Dashboard.Roadmap.Servers.Text")),
+        new("", Loc.Get("Dashboard.Roadmap.Stats.Title"), Loc.Get("Dashboard.Roadmap.Stats.Text")),
+        new("", Loc.Get("Dashboard.Roadmap.News.Title"), Loc.Get("Dashboard.Roadmap.News.Text")),
     ];
 
     public void OnNavigatedTo() => Refresh();
@@ -63,17 +65,20 @@ public sealed partial class DashboardViewModel : ObservableObject, INavigationAw
     [RelayCommand]
     private void OpenSettings() => _navigation.NavigateTo("settings"); // Id des Einstellungsmoduls
 
+    [RelayCommand]
+    private void OpenLauncher() => _navigation.NavigateTo("launcher"); // Id der Seite "Spielen"
+
     private void Refresh()
     {
         var now = DateTime.Now;
-        Greeting = now.Hour switch
+        Greeting = Loc.Get(now.Hour switch
         {
-            < 5 => "Gute Nacht",
-            < 11 => "Guten Morgen",
-            < 18 => "Guten Tag",
-            _ => "Guten Abend",
-        };
-        TodayText = now.ToString("dddd, d. MMMM yyyy", German);
+            < 5 => "Dashboard.Greeting.Night",
+            < 11 => "Dashboard.Greeting.Morning",
+            < 18 => "Dashboard.Greeting.Day",
+            _ => "Dashboard.Greeting.Evening",
+        });
+        TodayText = now.ToString(Loc.Get("Format.TodayDate"), Loc.Culture);
 
         var current = _settings.Current;
         ThemeName = current.Theme.GetDisplayName();

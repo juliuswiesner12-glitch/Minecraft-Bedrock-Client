@@ -7,7 +7,7 @@ namespace bc::mods
     class ClockHud final : public HudMod
     {
     public:
-        ClockHud() : HudMod("clock", "Uhrzeit", "Zeigt die aktuelle Uhrzeit.", {10.0f, 100.0f}) {}
+        ClockHud() : HudMod("clock", {"Clock", "Uhrzeit"}, {"Shows the current time.", "Zeigt die aktuelle Uhrzeit."}, {10.0f, 100.0f}) {}
 
         void OnSettings() override;
         void Load(const Config& config) override;

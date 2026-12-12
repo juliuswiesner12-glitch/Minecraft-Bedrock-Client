@@ -1,4 +1,5 @@
 using BedrockClient.Core.Game;
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Navigation;
 using BedrockClient.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -35,7 +36,8 @@ public sealed partial class LauncherViewModel : ObservableObject, INavigationAwa
 
     /// <summary>Aktueller Schritt oder Ergebnis, z. B. "Warte auf das Spielfenster …".</summary>
     [ObservableProperty]
-    public partial string StatusText { get; set; } = "Bereit.";
+    public partial string StatusText { get; set; } = Loc.Get("Launcher.Ready");
+
 
     /// <summary>true = letzter Versuch fehlgeschlagen (Status wird rot angezeigt).</summary>
     [ObservableProperty]

@@ -98,7 +98,7 @@ namespace bc::mods
     {
         game::discovery::SetTransform(game::discovery::Target::FieldOfView, &FovTransform);
 
-        if (game::CreateHook(kFovSignature, "Echter Zoom (FOV)", reinterpret_cast<void*>(&GetFovDetour),
+        if (game::CreateHook(kFovSignature, ui::Tr("Real zoom (FOV)", "Echter Zoom (FOV)"), reinterpret_cast<void*>(&GetFovDetour),
                              reinterpret_cast<void**>(&g_originalGetFov)))
         {
             g_fovUsable = true;
@@ -107,7 +107,7 @@ namespace bc::mods
 
         // Ersatz nur, wenn die automatische Erkennung schon einmal etwas gespeichert hat.
         if (game::HasSignature(kFovOptionSignature) &&
-            game::CreateHook(kFovOptionSignature, "Echter Zoom (Sichtfeld-Einstellung)",
+            game::CreateHook(kFovOptionSignature, ui::Tr("Real zoom (field of view setting)", "Echter Zoom (Sichtfeld-Einstellung)"),
                              reinterpret_cast<void*>(&FovOptionDetour), reinterpret_cast<void**>(&g_originalFovOption)))
             g_fovOptionUsable = true;
     }
@@ -216,66 +216,74 @@ namespace bc::mods
 
     void Zoom::OnSettings()
     {
-        ui::ToggleRow("Jedes Mal mit gleicher Stärke starten", &m_resetOnPress);
+        using ui::Tr;
+        ui::ToggleRow(Tr("Always start with the same strength", "Jedes Mal mit gleicher Stärke starten"), &m_resetOnPress);
         if (m_resetOnPress)
         {
-            ImGui::SliderFloat("Startstärke", &m_startFactor, 1.5f, 15.0f, "%.1fx");
-            ImGui::TextDisabled("Mausrad ändert die Stärke nur bis zum Loslassen.");
+            ImGui::SliderFloat(Tr("Start strength", "Startstärke"), &m_startFactor, 1.5f, 15.0f, "%.1fx");
+            ImGui::TextDisabled("%s", Tr("The mouse wheel only changes the strength until you let go.",
+                                         "Mausrad ändert die Stärke nur bis zum Loslassen."));
         }
         else
         {
-            ImGui::SliderFloat("Stärke", &m_factor, 1.5f, 15.0f, "%.1fx");
-            ImGui::TextDisabled("Die mit dem Mausrad eingestellte Stärke bleibt fürs nächste Mal.");
+            ImGui::SliderFloat(Tr("Strength", "Stärke"), &m_factor, 1.5f, 15.0f, "%.1fx");
+            ImGui::TextDisabled("%s", Tr("The strength set with the mouse wheel is kept for next time.",
+                                         "Die mit dem Mausrad eingestellte Stärke bleibt fürs nächste Mal."));
         }
         ui::KeybindButton("zoomkey", &m_key);
 
         ImGui::Spacing();
-        ImGui::SeparatorText("Übergang");
-        ImGui::SliderFloat("Dauer Reinzoomen", &m_durationIn, 0.0f, 2.0f, m_durationIn < 0.01f ? "sofort" : "%.2f s");
-        ui::ToggleRow("Beim Loslassen gleiche Dauer", &m_sameDuration);
+        const char* instant = Tr("instant", "sofort");
+        ImGui::SeparatorText(Tr("Transition", "Übergang"));
+        ImGui::SliderFloat(Tr("Zoom-in duration", "Dauer Reinzoomen"), &m_durationIn, 0.0f, 2.0f,
+                           m_durationIn < 0.01f ? instant : "%.2f s");
+        ui::ToggleRow(Tr("Same duration when releasing", "Beim Loslassen gleiche Dauer"), &m_sameDuration);
         if (!m_sameDuration)
-            ImGui::SliderFloat("Dauer Rauszoomen", &m_durationOut, 0.0f, 2.0f,
-                               m_durationOut < 0.01f ? "sofort" : "%.2f s");
+            ImGui::SliderFloat(Tr("Zoom-out duration", "Dauer Rauszoomen"), &m_durationOut, 0.0f, 2.0f,
+                               m_durationOut < 0.01f ? instant : "%.2f s");
 
         ImGui::Spacing();
-        ImGui::SeparatorText("Kamera beim Zoomen");
+        ImGui::SeparatorText(Tr("Camera while zooming", "Kamera beim Zoomen"));
         ui::ToggleRow("Custom Cinematic Effect", &m_cinematic);
         if (m_cinematic)
         {
             ImGui::Indent();
-            ImGui::SliderInt("Nachgleiten", &m_cinematicSmoothness, 1, 10);
-            ImGui::SliderInt("Sanfter Anlauf", &m_cinematicRamp, 0, 10);
-            ImGui::TextDisabled("Kamera läuft sanft an und gleitet nach einer Mausbewegung langsam aus.");
+            ImGui::SliderInt(Tr("Glide", "Nachgleiten"), &m_cinematicSmoothness, 1, 10);
+            ImGui::SliderInt(Tr("Smooth start", "Sanfter Anlauf"), &m_cinematicRamp, 0, 10);
+            ImGui::TextDisabled("%s", Tr("The camera starts smoothly and slowly glides out after a mouse movement.",
+                                         "Kamera läuft sanft an und gleitet nach einer Mausbewegung langsam aus."));
             ImGui::Unindent();
         }
-        ui::ToggleRow("Mausempfindlichkeit an Zoom anpassen", &m_relativeSensitivity);
+        ui::ToggleRow(Tr("Adjust mouse sensitivity to zoom", "Mausempfindlichkeit an Zoom anpassen"), &m_relativeSensitivity);
         if (m_relativeSensitivity)
         {
             ImGui::Indent();
-            ImGui::SliderInt("Anpassung", &m_sensitivityStrength, 10, 100, "%d %%");
+            ImGui::SliderInt(Tr("Adjustment", "Anpassung"), &m_sensitivityStrength, 10, 100, "%d %%");
             ImGui::Unindent();
         }
         if (m_cinematic || m_relativeSensitivity)
-            ImGui::TextDisabled("Wirkt nur, solange die Zoom-Taste gehalten wird.");
+            ImGui::TextDisabled("%s", Tr("Only works while the zoom key is held.", "Wirkt nur, solange die Zoom-Taste gehalten wird."));
 
         ImGui::Spacing();
-        const char* modes[] = {"Automatisch (echter Zoom, wenn möglich)", "Immer Lupe"};
+        const char* modes[] = {Tr("Automatic (real zoom if possible)", "Automatisch (echter Zoom, wenn möglich)"),
+                               Tr("Always magnifier", "Immer Lupe")};
         ImGui::SetNextItemWidth(320.0f);
-        ImGui::Combo("Art", &m_mode, modes, 2);
+        ImGui::Combo(Tr("Mode", "Art"), &m_mode, modes, 2);
 
         if (UsesFov())
         {
-            ImGui::TextColored(ui::Accent(), "Aktiv: echter Zoom über das Sichtfeld.");
+            ImGui::TextColored(ui::Accent(), "%s", Tr("Active: real zoom via the field of view.", "Aktiv: echter Zoom über das Sichtfeld."));
             if (game::discovery::IsActive(game::discovery::Target::FieldOfView))
                 ImGui::TextDisabled("%s", game::discovery::Message(game::discovery::Target::FieldOfView).c_str());
         }
         else if (m_mode == Automatic)
         {
-            ImGui::TextDisabled("Aktiv: Lupe. Echter Zoom ist für diese Minecraft-Version noch nicht gefunden.");
-            ui::DiscoveryPanel(game::discovery::Target::FieldOfView, "Sichtfeld");
+            ImGui::TextDisabled("%s", Tr("Active: magnifier. Real zoom hasn't been found for this Minecraft version yet.",
+                                         "Aktiv: Lupe. Echter Zoom ist für diese Minecraft-Version noch nicht gefunden."));
+            ui::DiscoveryPanel(game::discovery::Target::FieldOfView, Tr("Field of View", "Sichtfeld"));
         }
         else
-            ImGui::TextDisabled("Aktiv: Lupe.");
+            ImGui::TextDisabled("%s", Tr("Active: magnifier.", "Aktiv: Lupe."));
     }
 
     void Zoom::Load(const Config& config)

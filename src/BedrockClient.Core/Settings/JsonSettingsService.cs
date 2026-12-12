@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using BedrockClient.Core.Hosting;
@@ -70,8 +71,11 @@ public sealed class JsonSettingsService : ISettingsService
         SettingsChanged?.Invoke(this, snapshot);
     }
 
+    // Bewusst NICHT zurückgesetzt: die Sprache (wer Deutsch gewählt hat, will nicht plötzlich Englisch sehen)
+    // und "Mod-Menü laden" (gehört zur Seite "Spielen").
     public void ResetToDefaults() => Update(s =>
     {
+
         var defaults = new AppSettings();
         s.Theme = defaults.Theme;
         s.AccentColor = defaults.AccentColor;
@@ -87,7 +91,13 @@ public sealed class JsonSettingsService : ISettingsService
             ? accent
             : AppSettings.DefaultAccentColor;
 
+        if (!Enum.IsDefined(settings.Language))
+        {
+            settings.Language = AppLanguage.English;
+        }
+
         if (!Enum.IsDefined(settings.Theme))
+
         {
             settings.Theme = ThemeKind.Dark;
         }

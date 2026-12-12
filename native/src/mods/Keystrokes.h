@@ -8,7 +8,9 @@ namespace bc::mods
     {
     public:
         Keystrokes()
-            : HudMod("keystrokes", "Keystrokes", "Zeigt gedrückte Tasten – praktisch für Videos und Streams.",
+            : HudMod("keystrokes", {"Keystrokes", "Keystrokes"},
+                     {"Shows pressed keys – handy for videos and streams.",
+                      "Zeigt gedrückte Tasten – praktisch für Videos und Streams."},
                      {10.0f, 120.0f})
         {
         }

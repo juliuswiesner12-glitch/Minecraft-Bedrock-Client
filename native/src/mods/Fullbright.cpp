@@ -65,7 +65,8 @@ namespace bc::mods
     void Fullbright::InstallHooks()
     {
         game::discovery::SetTransform(game::discovery::Target::Gamma, &GammaTransform);
-        if (game::CreateHook(kGammaSignature, "Fullbright (Spiel-Helligkeit)", reinterpret_cast<void*>(&GetGammaDetour),
+        if (game::CreateHook(kGammaSignature, ui::Tr("Fullbright (game brightness)", "Fullbright (Spiel-Helligkeit)"),
+                             reinterpret_cast<void*>(&GetGammaDetour),
                              reinterpret_cast<void**>(&g_originalGetGamma)))
             g_gammaUsable = true;
     }
@@ -100,27 +101,29 @@ namespace bc::mods
     {
         // Anzeige in Prozent, gespeichert als 0.1 – 1.0.
         int percent = static_cast<int>(m_strength * 100.0f + 0.5f);
-        if (ImGui::SliderInt("Stärke", &percent, 10, 100, "%d %%"))
+        if (ImGui::SliderInt(ui::Tr("Strength", "Stärke"), &percent, 10, 100, "%d %%"))
             m_strength = percent / 100.0f;
 
         ImGui::Spacing();
-        const char* modes[] = {"Automatisch (Spiel-Helligkeit, wenn möglich)", "Immer Bildaufhellung"};
+        const char* modes[] = {ui::Tr("Automatic (game brightness if possible)", "Automatisch (Spiel-Helligkeit, wenn möglich)"),
+                               ui::Tr("Always brighten image", "Immer Bildaufhellung")};
         ImGui::SetNextItemWidth(320.0f);
-        ImGui::Combo("Art", &m_mode, modes, 2);
+        ImGui::Combo(ui::Tr("Mode", "Art"), &m_mode, modes, 2);
 
         if (UsesGameGamma())
         {
-            ImGui::TextColored(ui::Accent(), "Aktiv: Spiel-Helligkeit (wie Onix/Flarial).");
+            ImGui::TextColored(ui::Accent(), "%s", ui::Tr("Active: game brightness (like Onix/Flarial).", "Aktiv: Spiel-Helligkeit (wie Onix/Flarial)."));
             if (game::discovery::IsActive(game::discovery::Target::Gamma))
                 ImGui::TextDisabled("%s", game::discovery::Message(game::discovery::Target::Gamma).c_str());
         }
         else if (m_mode == Automatic)
         {
-            ImGui::TextDisabled("Aktiv: Bildaufhellung. Spiel-Helligkeit ist für diese Minecraft-Version\nnoch nicht gefunden.");
-            ui::DiscoveryPanel(game::discovery::Target::Gamma, "Helligkeit");
+            ImGui::TextDisabled("%s", ui::Tr("Active: image brightening. Game brightness hasn't been found\nfor this Minecraft version yet.",
+                                             "Aktiv: Bildaufhellung. Spiel-Helligkeit ist für diese Minecraft-Version\nnoch nicht gefunden."));
+            ui::DiscoveryPanel(game::discovery::Target::Gamma, ui::Tr("Brightness", "Helligkeit"));
         }
         else
-            ImGui::TextDisabled("Aktiv: Bildaufhellung.");
+            ImGui::TextDisabled("%s", ui::Tr("Active: image brightening.", "Aktiv: Bildaufhellung."));
     }
 
     void Fullbright::Load(const Config& config)

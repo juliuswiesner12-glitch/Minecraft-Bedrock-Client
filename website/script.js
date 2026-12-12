@@ -3,10 +3,11 @@
 */
 
 // Der Name des Clients steht nur hier. Ändern → überall auf der Seite geändert.
-const BRAND = "Kairo";
+const BRAND = "Kairo Client";
 
 document.querySelectorAll("[data-brand]").forEach((el) => (el.textContent = BRAND));
-document.title = `${BRAND} Client – PvP-Client für Bedrock`;
+document.title = `${BRAND} – PvP-Client für Bedrock`;
+
 document.querySelectorAll("[data-year]").forEach((el) => (el.textContent = new Date().getFullYear()));
 
 // Mod-Filter: Alle / Verfügbar / Geplant

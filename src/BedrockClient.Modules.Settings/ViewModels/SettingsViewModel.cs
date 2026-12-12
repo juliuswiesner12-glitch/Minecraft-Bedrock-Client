@@ -1,4 +1,5 @@
 using BedrockClient.Core.Hosting;
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Modules;
 using BedrockClient.Core.Navigation;
 using BedrockClient.Core.Settings;
@@ -20,6 +21,7 @@ namespace BedrockClient.Modules.Settings.ViewModels;
 public sealed partial class SettingsViewModel : ObservableObject, INavigationAware
 {
     private readonly ISettingsService _settings;
+    private readonly INavigationService _navigation;
 
     // Verhindert, dass das Befüllen der Felder aus den Einstellungen sofort wieder ein Speichern auslöst.
     private bool _isLoading;
@@ -27,22 +29,17 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationAwa
     public SettingsViewModel(ISettingsService settings, INavigationService navigation, IAppPaths paths)
     {
         _settings = settings;
+        _navigation = navigation;
         SettingsFilePath = paths.SettingsFile;
 
-        ThemeOptions =
-        [
-            new(ThemeKind.Dark, ThemeKind.Dark.GetDisplayName(), ThemeKind.Dark.GetDescription(), "#121418", "#22262E"),
-            new(ThemeKind.Midnight, ThemeKind.Midnight.GetDisplayName(), ThemeKind.Midnight.GetDescription(), "#07080A", "#16191D"),
-            new(ThemeKind.Emerald, ThemeKind.Emerald.GetDisplayName(), ThemeKind.Emerald.GetDescription(), "#0F1A16", "#1C2E27"),
-        ];
-
-        StartPageOptions = navigation.Modules
-            .Where(m => m.Placement == NavigationPlacement.Top)
-            .Select(m => new StartPageOption(m.Id, m.DisplayName, m.IconGlyph))
-            .ToList();
+        LanguageOptions = Loc.AvailableLanguages.Select(l => new LanguageOption(l)).ToList();
+        BuildTranslatedOptions();
 
         LoadFrom(_settings.Current);
     }
+
+    /// <summary>Alle Sprachen, die die App kann.</summary>
+    public IReadOnlyList<LanguageOption> LanguageOptions { get; }
 
     /// <summary>Vordefinierte Akzentfarben.</summary>
     public IReadOnlyList<string> AccentPresets { get; } =
@@ -56,11 +53,18 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationAwa
         "#E5E7EB", // Hellgrau
     ];
 
-    public IReadOnlyList<ThemeOption> ThemeOptions { get; }
+    /// <summary>Farbschemata. Werden nach einem Sprachwechsel neu erzeugt (übersetzte Namen).</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<ThemeOption> ThemeOptions { get; private set; } = [];
 
-    public IReadOnlyList<StartPageOption> StartPageOptions { get; }
+    /// <summary>Mögliche Startseiten. Werden nach einem Sprachwechsel neu erzeugt (übersetzte Namen).</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<StartPageOption> StartPageOptions { get; private set; } = [];
 
     public string SettingsFilePath { get; }
+
+    [ObservableProperty]
+    public partial LanguageOption? SelectedLanguage { get; set; }
 
     [ObservableProperty]
     public partial ThemeOption? SelectedTheme { get; set; }
@@ -88,10 +92,27 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationAwa
     [ObservableProperty]
     public partial StartPageOption? SelectedStartPage { get; set; }
 
-    public void OnNavigatedTo() => _settings.SettingsChanged += OnSettingsChanged;
+    public void OnNavigatedTo()
+    {
+        _settings.SettingsChanged += OnSettingsChanged;
+        Loc.LanguageChanged += OnLanguageChanged;
+    }
 
     // Abmelden ist wichtig: Sonst hielte der Service das ViewModel nach dem Verlassen der Seite am Leben.
-    public void OnNavigatedFrom() => _settings.SettingsChanged -= OnSettingsChanged;
+    public void OnNavigatedFrom()
+    {
+        _settings.SettingsChanged -= OnSettingsChanged;
+        Loc.LanguageChanged -= OnLanguageChanged;
+    }
+
+    partial void OnSelectedLanguageChanged(LanguageOption? value)
+    {
+        // Nur speichern. Die App (AppearanceSync) wendet die Sprache an, sobald die Einstellung geändert ist.
+        if (!_isLoading && value is not null)
+        {
+            _settings.Update(s => s.Language = value.Language);
+        }
+    }
 
     partial void OnSelectedThemeChanged(ThemeOption? value)
     {
@@ -142,7 +163,7 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationAwa
     {
         if (!HexColor.TryNormalize(CustomAccentInput, out var color))
         {
-            CustomAccentError = "Bitte eine Farbe im Format #RRGGBB eingeben, z. B. #3DDC84.";
+            CustomAccentError = Loc.Get("Settings.Accent.Invalid");
             return;
         }
 
@@ -154,11 +175,50 @@ public sealed partial class SettingsViewModel : ObservableObject, INavigationAwa
 
     private void OnSettingsChanged(object? sender, AppSettings settings) => LoadFrom(settings);
 
+    /// <summary>Nach einem Sprachwechsel: übersetzte Namen in den Auswahllisten erneuern.</summary>
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        _isLoading = true;
+        try
+        {
+            foreach (var option in LanguageOptions)
+            {
+                option.RefreshText();
+            }
+
+            BuildTranslatedOptions();
+            CustomAccentError = null;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+
+        LoadFrom(_settings.Current);
+    }
+
+    private void BuildTranslatedOptions()
+    {
+        ThemeOptions =
+        [
+            new(ThemeKind.Dark, ThemeKind.Dark.GetDisplayName(), ThemeKind.Dark.GetDescription(), "#121418", "#22262E"),
+            new(ThemeKind.Midnight, ThemeKind.Midnight.GetDisplayName(), ThemeKind.Midnight.GetDescription(), "#07080A", "#16191D"),
+            new(ThemeKind.Emerald, ThemeKind.Emerald.GetDisplayName(), ThemeKind.Emerald.GetDescription(), "#0F1A16", "#1C2E27"),
+        ];
+
+        StartPageOptions = _navigation.Modules
+            .Where(m => m.Placement == NavigationPlacement.Top)
+            .Select(m => new StartPageOption(m.Id, m.DisplayName, m.IconGlyph))
+            .ToList();
+    }
+
     private void LoadFrom(AppSettings settings)
     {
         _isLoading = true;
         try
         {
+            SelectedLanguage = LanguageOptions.FirstOrDefault(l => l.Language == settings.Language);
+
             SelectedTheme = ThemeOptions.FirstOrDefault(t => t.Kind == settings.Theme);
             CurrentAccentColor = settings.AccentColor;
             SelectedAccentPreset = AccentPresets.FirstOrDefault(

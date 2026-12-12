@@ -16,7 +16,7 @@ namespace bc::mods
 
     void SessionTimer::OnSettings()
     {
-        if (ImGui::Button("Zurücksetzen"))
+        if (ImGui::Button(ui::Tr("Reset", "Zurücksetzen")))
             m_start = std::chrono::steady_clock::now();
     }
 }

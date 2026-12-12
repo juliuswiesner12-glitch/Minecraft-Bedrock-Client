@@ -58,17 +58,19 @@ namespace bc::mods
 
     void Crosshair::OnSettings()
     {
-        const char* shapes[] = {"Kreuz", "Punkt", "Kreis", "Kreuz mit Punkt"};
+        const char* shapes[] = {ui::Tr("Cross", "Kreuz"), ui::Tr("Dot", "Punkt"), ui::Tr("Circle", "Kreis"),
+                                ui::Tr("Cross with dot", "Kreuz mit Punkt")};
         ImGui::SetNextItemWidth(200.0f);
-        ImGui::Combo("Form", &m_shape, shapes, 4);
-        ImGui::SliderFloat("Größe", &m_size, 2.0f, 30.0f, "%.0f");
-        ImGui::SliderFloat("Dicke", &m_thickness, 1.0f, 6.0f, "%.0f");
+        ImGui::Combo(ui::Tr("Shape", "Form"), &m_shape, shapes, 4);
+        ImGui::SliderFloat(ui::Tr("Size", "Größe"), &m_size, 2.0f, 30.0f, "%.0f");
+        ImGui::SliderFloat(ui::Tr("Thickness", "Dicke"), &m_thickness, 1.0f, 6.0f, "%.0f");
         if (m_shape == Cross || m_shape == CrossWithDot)
-            ImGui::SliderFloat("Lücke", &m_gap, 0.0f, 15.0f, "%.0f");
-        ui::ColorEdit("Farbe", &m_color);
-        ui::ToggleRow("Schwarzer Rand", &m_outline);
-        ui::ToggleRow("Auch in Menüs anzeigen", &m_alwaysShow);
-        ImGui::TextDisabled("Vorschau: Mitte des Bildschirms. Im Spiel nur, solange du spielst (kein Menü offen).");
+            ImGui::SliderFloat(ui::Tr("Gap", "Lücke"), &m_gap, 0.0f, 15.0f, "%.0f");
+        ui::ColorEdit(ui::Tr("Color", "Farbe"), &m_color);
+        ui::ToggleRow(ui::Tr("Black outline", "Schwarzer Rand"), &m_outline);
+        ui::ToggleRow(ui::Tr("Also show in menus", "Auch in Menüs anzeigen"), &m_alwaysShow);
+        ImGui::TextDisabled("%s", ui::Tr("Preview: center of the screen. In game only while you play (no menu open).",
+                                         "Vorschau: Mitte des Bildschirms. Im Spiel nur, solange du spielst (kein Menü offen)."));
     }
 
     void Crosshair::Load(const Config& config)

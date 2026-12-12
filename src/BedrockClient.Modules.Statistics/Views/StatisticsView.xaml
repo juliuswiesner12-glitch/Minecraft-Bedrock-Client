@@ -4,27 +4,29 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:BedrockClient.Modules.Statistics.ViewModels"
+             xmlns:loc="clr-namespace:BedrockClient.UI.Localization;assembly=BedrockClient.UI"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:StatisticsViewModel}"
              d:DesignWidth="900" d:DesignHeight="600">
 
     <StackPanel Margin="40,32,40,40" MaxWidth="900" HorizontalAlignment="Left">
         <StackPanel Orientation="Horizontal">
-            <TextBlock Text="Statistiken" Style="{DynamicResource PageTitleText}" />
+            <TextBlock Text="{loc:Tr Statistics.Title}" Style="{DynamicResource PageTitleText}" />
             <Border Margin="12,0,0,0" Padding="8,2" CornerRadius="4" VerticalAlignment="Center"
                     Background="{DynamicResource AccentBrush}">
-                <TextBlock Text="PREMIUM" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
+                <TextBlock Text="{loc:Tr Common.Premium}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
             </Border>
         </StackPanel>
         <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}">
-            <Run Text="Danke für deine Unterstützung," /> <Run Text="{Binding Username, Mode=OneWay}" /><Run Text="!" />
+            <Run Text="{loc:Tr Statistics.Thanks}" /> <Run Text="{Binding Username, Mode=OneWay}" /><Run Text="!" />
         </TextBlock>
 
         <Border Margin="0,28,0,0" Style="{DynamicResource CardStyle}">
             <StackPanel>
-                <TextBlock Text="Hier entstehen deine Statistiken" Style="{DynamicResource SectionTitleText}" />
+                <TextBlock Text="{loc:Tr Statistics.Placeholder.Title}" Style="{DynamicResource SectionTitleText}" />
                 <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap"
-                           Text="Dieses Modul ist ein Beispiel dafür, wie Premium-Funktionen eingebaut werden. Es ist nur sichtbar, wenn dein Konto die Funktion freigeschaltet hat." />
+                           Text="{loc:Tr Statistics.Placeholder.Text}" />
+
             </StackPanel>
         </Border>
     </StackPanel>

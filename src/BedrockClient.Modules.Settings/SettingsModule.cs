@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Modules;
 using BedrockClient.Modules.Settings.ViewModels;
 using BedrockClient.Modules.Settings.Views;
@@ -12,7 +13,7 @@ public sealed class SettingsModule : IModule
 
     public string Id => ModuleId;
 
-    public string DisplayName => "Einstellungen";
+    public string DisplayName => Loc.Get("Nav.Settings");
 
     public string IconGlyph => ""; // Zahnrad
 

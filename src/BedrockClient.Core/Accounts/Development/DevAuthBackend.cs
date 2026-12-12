@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -74,12 +75,12 @@ public sealed class DevAuthBackend : IAuthBackend
             var db = Database;
             if (db.Users.Any(u => u.Email.Equals(request.Email, StringComparison.OrdinalIgnoreCase)))
             {
-                return AuthResult<AuthResponse>.Failure(AuthErrorCode.AccountExists, "Mit dieser E-Mail-Adresse gibt es schon ein Konto.");
+                return AuthResult<AuthResponse>.Failure(AuthErrorCode.AccountExists, Loc.Get("Auth.EmailTaken"));
             }
 
             if (db.Users.Any(u => u.Username.Equals(request.Username, StringComparison.OrdinalIgnoreCase)))
             {
-                return AuthResult<AuthResponse>.Failure(AuthErrorCode.AccountExists, "Dieser Benutzername ist schon vergeben.");
+                return AuthResult<AuthResponse>.Failure(AuthErrorCode.AccountExists, Loc.Get("Auth.UsernameTaken"));
             }
 
             var salt = RandomNumberGenerator.GetBytes(16);
@@ -114,7 +115,7 @@ public sealed class DevAuthBackend : IAuthBackend
             // welche E-Mail-Adressen registriert sind.
             if (user is null || !VerifyPassword(user, password))
             {
-                return AuthResult<AuthResponse>.Failure(AuthErrorCode.InvalidCredentials, "E-Mail/Benutzername oder Passwort ist falsch.");
+                return AuthResult<AuthResponse>.Failure(AuthErrorCode.InvalidCredentials, Loc.Get("Auth.InvalidCredentials"));
             }
 
             return AuthResult<AuthResponse>.Success(IssueSession(db, user));
@@ -140,7 +141,8 @@ public sealed class DevAuthBackend : IAuthBackend
                     Save(db);
                 }
 
-                return AuthResult<AuthResponse>.Failure(AuthErrorCode.SessionExpired, "Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an.");
+                return AuthResult<AuthResponse>.Failure(AuthErrorCode.SessionExpired, Loc.Get("Auth.SessionExpired")
+);
             }
 
             // Token-Rotation: Das alte Refresh-Token ist ab jetzt verbraucht.

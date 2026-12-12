@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:BedrockClient.Modules.Settings.ViewModels"
              xmlns:conv="clr-namespace:BedrockClient.UI.Converters;assembly=BedrockClient.UI"
+             xmlns:loc="clr-namespace:BedrockClient.UI.Localization;assembly=BedrockClient.UI"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
              d:DesignWidth="900" d:DesignHeight="900">
@@ -17,16 +18,47 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="40,32,40,40" MaxWidth="900" HorizontalAlignment="Left">
 
-            <TextBlock Text="Einstellungen" Style="{DynamicResource PageTitleText}" />
+            <TextBlock Text="{loc:Tr Settings.Title}" Style="{DynamicResource PageTitleText}" />
             <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}"
-                       Text="Änderungen werden sofort übernommen und automatisch gespeichert." />
+                       Text="{loc:Tr Settings.Subtitle}" />
 
-            <!-- ================= Darstellung ================= -->
-            <TextBlock Margin="0,28,0,12" Text="Darstellung" Style="{DynamicResource SectionTitleText}" />
+            <!-- ================= Sprache ================= -->
+            <TextBlock Margin="0,28,0,12" Text="{loc:Tr Settings.Language.Section}" Style="{DynamicResource SectionTitleText}" />
             <Border Style="{DynamicResource CardStyle}">
                 <StackPanel>
-                    <TextBlock Text="Farbschema" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
-                    <TextBlock Margin="0,2,0,12" Text="Grundfarben der gesamten Oberfläche." Style="{DynamicResource CaptionText}" />
+                    <TextBlock Text="{loc:Tr Settings.Language.Title}" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,12" Text="{loc:Tr Settings.Language.Description}" Style="{DynamicResource CaptionText}" TextWrapping="Wrap" />
+
+                    <ListBox Style="{DynamicResource ChoiceListBoxStyle}"
+                             ItemsSource="{Binding LanguageOptions}"
+                             SelectedItem="{Binding SelectedLanguage}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:LanguageOption}">
+                                <StackPanel Orientation="Horizontal" Margin="14,10">
+                                    <!-- Sprachkürzel als kleines Abzeichen (EN / DE) -->
+                                    <Border Width="34" Height="24" CornerRadius="4" VerticalAlignment="Center"
+                                            Background="{DynamicResource AccentSubtleBrush}">
+                                        <TextBlock Text="{Binding Code}" FontSize="11" FontWeight="Bold"
+                                                   Foreground="{DynamicResource AccentBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Margin="12,0,6,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding NativeName}" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding LocalizedName}" Style="{DynamicResource CaptionText}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+
+            <!-- ================= Darstellung ================= -->
+            <TextBlock Margin="0,28,0,12" Text="{loc:Tr Settings.Appearance}" Style="{DynamicResource SectionTitleText}" />
+            <Border Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <TextBlock Text="{loc:Tr Settings.ColorScheme}" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,12" Text="{loc:Tr Settings.ColorScheme.Description}" Style="{DynamicResource CaptionText}" />
 
                     <ListBox Style="{DynamicResource ChoiceListBoxStyle}"
                              ItemsSource="{Binding ThemeOptions}"
@@ -59,8 +91,8 @@
 
                     <Separator Margin="0,10,0,18" Background="{DynamicResource BorderLineBrush}" />
 
-                    <TextBlock Text="Akzentfarbe" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
-                    <TextBlock Margin="0,2,0,12" Text="Hebt aktive Elemente, Schalter und Buttons hervor." Style="{DynamicResource CaptionText}" />
+                    <TextBlock Text="{loc:Tr Settings.Accent}" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,12" Text="{loc:Tr Settings.Accent.Description}" Style="{DynamicResource CaptionText}" />
 
                     <ListBox Style="{DynamicResource ChoiceListBoxStyle}"
                              ItemsSource="{Binding AccentPresets}"
@@ -84,7 +116,7 @@
                                 <KeyBinding Key="Enter" Command="{Binding ApplyCustomAccentCommand}" />
                             </TextBox.InputBindings>
                         </TextBox>
-                        <Button Margin="10,0,0,0" Content="Eigene Farbe übernehmen"
+                        <Button Margin="10,0,0,0" Content="{loc:Tr Settings.Accent.Apply}"
                                 Style="{DynamicResource SecondaryButton}"
                                 Command="{Binding ApplyCustomAccentCommand}" />
                     </StackPanel>
@@ -100,8 +132,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="Kompakte Sidebar" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
-                            <TextBlock Margin="0,2,0,0" Text="Zeigt in der Navigation nur Icons an." Style="{DynamicResource CaptionText}" />
+                            <TextBlock Text="{loc:Tr Settings.CompactSidebar}" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,2,0,0" Text="{loc:Tr Settings.CompactSidebar.Description}" Style="{DynamicResource CaptionText}" />
                         </StackPanel>
                         <CheckBox Grid.Column="1" VerticalAlignment="Center"
                                   Style="{DynamicResource ToggleSwitchStyle}"
@@ -111,11 +143,11 @@
             </Border>
 
             <!-- ================= Start ================= -->
-            <TextBlock Margin="0,28,0,12" Text="Start" Style="{DynamicResource SectionTitleText}" />
+            <TextBlock Margin="0,28,0,12" Text="{loc:Tr Settings.Start}" Style="{DynamicResource SectionTitleText}" />
             <Border Style="{DynamicResource CardStyle}">
                 <StackPanel>
-                    <TextBlock Text="Startseite" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
-                    <TextBlock Margin="0,2,0,12" Text="Diese Seite wird beim Öffnen der App angezeigt." Style="{DynamicResource CaptionText}" />
+                    <TextBlock Text="{loc:Tr Settings.StartPage}" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,12" Text="{loc:Tr Settings.StartPage.Description}" Style="{DynamicResource CaptionText}" />
                     <ListBox Style="{DynamicResource ChoiceListBoxStyle}"
                              ItemsSource="{Binding StartPageOptions}"
                              SelectedItem="{Binding SelectedStartPage}">
@@ -137,8 +169,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="Minimiert starten" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
-                            <TextBlock Margin="0,2,0,0" Text="Das Fenster öffnet sich beim nächsten Start in der Taskleiste." Style="{DynamicResource CaptionText}" />
+                            <TextBlock Text="{loc:Tr Settings.StartMinimized}" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,2,0,0" Text="{loc:Tr Settings.StartMinimized.Description}" Style="{DynamicResource CaptionText}" />
                         </StackPanel>
                         <CheckBox Grid.Column="1" VerticalAlignment="Center"
                                   Style="{DynamicResource ToggleSwitchStyle}"
@@ -148,18 +180,20 @@
             </Border>
 
             <!-- ================= Daten ================= -->
-            <TextBlock Margin="0,28,0,12" Text="Daten" Style="{DynamicResource SectionTitleText}" />
+            <TextBlock Margin="0,28,0,12" Text="{loc:Tr Settings.Data}" Style="{DynamicResource SectionTitleText}" />
             <Border Style="{DynamicResource CardStyle}">
                 <StackPanel>
-                    <TextBlock Text="Speicherort" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Tr Settings.StorageLocation}" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
                     <TextBlock Margin="0,2,0,10" Style="{DynamicResource CaptionText}"
-                               Text="Die App speichert nur ihre eigenen Einstellungen. Minecraft-Dateien werden nicht verändert." />
+                               Text="{loc:Tr Settings.StorageLocation.Description}" />
                     <TextBox Text="{Binding SettingsFilePath, Mode=OneWay}" IsReadOnly="True" />
 
                     <Button Margin="0,18,0,0" HorizontalAlignment="Left"
-                            Content="Auf Standard zurücksetzen"
+                            Content="{loc:Tr Settings.Reset}"
                             Style="{DynamicResource SecondaryButton}"
                             Command="{Binding ResetToDefaultsCommand}" />
+                    <TextBlock Margin="0,8,0,0" Text="{loc:Tr Settings.Reset.Description}" Style="{DynamicResource CaptionText}" />
+
                 </StackPanel>
             </Border>
         </StackPanel>

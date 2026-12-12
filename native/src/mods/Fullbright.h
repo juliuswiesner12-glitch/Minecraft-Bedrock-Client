@@ -18,7 +18,8 @@ namespace bc::mods
     {
     public:
         Fullbright()
-            : Mod("fullbright", "Fullbright", "Alles hell sehen, auch in Höhlen und nachts.")
+            : Mod("fullbright", {"Fullbright", "Fullbright"},
+                  {"See everything brightly, even in caves and at night.", "Alles hell sehen, auch in Höhlen und nachts."})
         {
         }
 

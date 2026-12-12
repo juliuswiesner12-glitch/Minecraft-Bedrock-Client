@@ -4,9 +4,11 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:BedrockClient.App.ViewModels"
+        xmlns:loc="clr-namespace:BedrockClient.UI.Localization;assembly=BedrockClient.UI"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainWindowViewModel}"
         Title="{Binding Title}"
+        Icon="pack://application:,,,/Assets/KairoClient.ico"
         Width="1200" Height="760"
         MinWidth="900" MinHeight="600"
         WindowStartupLocation="CenterScreen"
@@ -41,7 +43,7 @@
                                Visibility="{Binding DataContext.IsSidebarCompact, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBoolToVisibility}}" />
                     <!-- Schloss für gesperrte Premium-Module -->
                     <TextBlock Margin="8,0,0,0" Text="&#xE72E;" FontSize="11" Style="{StaticResource IconText}"
-                               Foreground="{DynamicResource TextMutedBrush}" ToolTip="Premium-Funktion"
+                               Foreground="{DynamicResource TextMutedBrush}" ToolTip="{loc:Tr Sidebar.PremiumFeature}"
                                Visibility="{Binding IsLocked, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </Button>
@@ -72,17 +74,15 @@
                 </Border.Style>
 
                 <DockPanel Margin="10,0">
-                    <!-- Logo (liegt im Titelleisten-Bereich und kann zum Verschieben genutzt werden) -->
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="64" Margin="4,0,0,8">
-                        <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center">
-                            <TextBlock Text="B" FontSize="18" FontWeight="Bold"
-                                       Foreground="{DynamicResource AccentForegroundBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <TextBlock Margin="12,0,0,0" VerticalAlignment="Center"
-                                   Text="Bedrock Client" FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                   Visibility="{Binding IsSidebarCompact, Converter={StaticResource InverseBoolToVisibility}}" />
+                    <!-- Logo (liegt im Titelleisten-Bereich und kann zum Verschieben genutzt werden).
+                         Das Logo selbst ist eine Vektorgrafik aus BedrockClient.UI/Themes/Styles/Brand.xaml. -->
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="64" Margin="6,0,0,8">
+                        <ContentControl Style="{StaticResource KairoLogoBadge}" Width="34" Height="34" VerticalAlignment="Center" />
+                        <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="17"
+                                   Visibility="{Binding IsSidebarCompact, Converter={StaticResource InverseBoolToVisibility}}">
+                            <Run Text="Kairo" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <Run Text="Client" FontWeight="Normal" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </TextBlock>
                     </StackPanel>
 
                     <!-- Unterer Bereich: Einstellungen, Einklappen, Version -->
@@ -91,11 +91,11 @@
 
                         <Button Style="{StaticResource NavButtonStyle}"
                                 Command="{Binding ToggleSidebarCommand}"
-                                ToolTip="Sidebar ein-/ausklappen">
+                                ToolTip="{loc:Tr Sidebar.ToggleTooltip}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Width="20" Margin="14,0" Text="&#xE700;" Style="{StaticResource IconText}"
                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                <TextBlock Text="Einklappen" VerticalAlignment="Center"
+                                <TextBlock Text="{loc:Tr Sidebar.Collapse}" VerticalAlignment="Center"
                                            Visibility="{Binding IsSidebarCompact, Converter={StaticResource InverseBoolToVisibility}}" />
                             </StackPanel>
                         </Button>
@@ -118,11 +118,12 @@
 
                 <!-- Titelleiste mit Fenster-Buttons -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="Minimieren"
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="{loc:Tr Window.Minimize}"
                             WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMinimizeClick" />
-                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximieren"
+                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="{loc:Tr Window.Maximize}"
                             WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMaximizeRestoreClick" />
-                    <Button Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" ToolTip="Schließen"
+                    <Button Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" ToolTip="{loc:Tr Window.Close}"
+
                             WindowChrome.IsHitTestVisibleInChrome="True" Click="OnCloseClick" />
                 </StackPanel>
 

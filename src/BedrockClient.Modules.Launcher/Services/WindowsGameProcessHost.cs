@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using BedrockClient.Core.Game;
+using BedrockClient.Core.Localization;
 
 namespace BedrockClient.Modules.Launcher.Services;
 
@@ -44,7 +45,7 @@ public sealed class WindowsGameProcessHost : IGameProcessHost
         }
         catch (Win32Exception ex)
         {
-            throw new GameStartException("Minecraft Bedrock wurde nicht gefunden. Ist es installiert?", ex);
+            throw new GameStartException(Loc.Get("Game.NotInstalled"), ex);
         }
     }
 

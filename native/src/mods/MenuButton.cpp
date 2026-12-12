@@ -97,11 +97,14 @@ namespace bc::mods
 
     void MenuButton::OnSettings()
     {
-        const char* corners[] = {"Oben links", "Oben rechts", "Unten links", "Unten rechts"};
+        const char* corners[] = {ui::Tr("Top left", "Oben links"), ui::Tr("Top right", "Oben rechts"),
+                                 ui::Tr("Bottom left", "Unten links"), ui::Tr("Bottom right", "Unten rechts")};
         ImGui::SetNextItemWidth(200.0f);
-        ImGui::Combo("Position", &m_corner, corners, 4);
-        ImGui::TextDisabled("Der Button erscheint, sobald Minecraft die Maus freigibt: im Start- und\n"
-                            "Pause-Menü, aber auch im Inventar oder Chat.");
+        ImGui::Combo(ui::Tr("Position", "Position"), &m_corner, corners, 4);
+        ImGui::TextDisabled("%s", ui::Tr("The button appears as soon as Minecraft releases the mouse: in the start and\n"
+                                         "pause menu, but also in the inventory or chat.",
+                                         "Der Button erscheint, sobald Minecraft die Maus freigibt: im Start- und\n"
+                                         "Pause-Menü, aber auch im Inventar oder Chat."));
     }
 
     void MenuButton::Load(const Config& config)
