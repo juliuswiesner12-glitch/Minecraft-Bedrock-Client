@@ -1,3 +1,9 @@
+// Die Shell-Schnittstellen (exdisp.h, shldisp.h) brauchen OLE aus windows.h, das WIN32_LEAN_AND_MEAN weglässt.
+#ifdef WIN32_LEAN_AND_MEAN
+#undef WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
 #include "replay/ReplayPlayer.h"
 
 #include "core/Log.h"
