@@ -280,8 +280,10 @@ internal static class SpectatorConversion
                 return candidate;
             }
         }
-        var neverShown = added.Where(e => !shownAsOthers.Contains(e.Uuid)).DistinctBy(e => e.Uuid).ToList();
-        return neverShown.Count == 1 ? neverShown[0] : added[0];
+        // Server führen in der Liste oft auch Figuren ohne Namen (NPCs, Anzeigetafeln): die zählen nicht.
+        var named = added.Where(e => e.Username.Length > 0).ToList();
+        var neverShown = named.Where(e => !shownAsOthers.Contains(e.Uuid)).DistinctBy(e => e.Uuid).ToList();
+        return neverShown.Count == 1 ? neverShown[0] : named.Count > 0 ? named[0] : added[0];
     }
 
     /// <summary>Neue UUID für die Figur, fest aus der alten abgeleitet (gleiche Aufnahme → gleiche UUID).</summary>

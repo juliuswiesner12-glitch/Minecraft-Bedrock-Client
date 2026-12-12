@@ -32,6 +32,12 @@ public sealed class RawCapture
     /// <summary>Empfänger-Nummer für Pakete, die das Spiel an einen fremden Server gesendet hat.</summary>
     public const byte SentByGameReceiver = 0x80;
 
+    /// <summary>
+    /// Wie <see cref="SentByGameReceiver"/>, aber an anderer Stelle im Spiel gelesen: Vielleicht steht der Paket-Kopf
+    /// (Paketnummer als VarInt) noch davor. Beim Laden wird er entfernt und das Paket zu <see cref="SentByGameReceiver"/>.
+    /// </summary>
+    public const byte SentByGameMaybeHeaderReceiver = 0x81;
+
     private RawCapture(IReadOnlyList<CapturedPacket> packets, byte? clientReceiver, bool truncated)
     {
         Packets = packets;
@@ -126,11 +132,33 @@ public sealed class RawCapture
                 truncated = true;
                 break;
             }
-            packets.Add(new CapturedPacket(time, receiver, id, data.Slice(offset, (int)length)));
+            var body = data.Slice(offset, (int)length);
+            if (receiver == SentByGameMaybeHeaderReceiver)
+            {
+                body = WithoutHeader(id, body);
+                receiver = SentByGameReceiver;
+            }
+            packets.Add(new CapturedPacket(time, receiver, id, body));
             offset += (int)length;
         }
 
         return new RawCapture(packets, FindClientReceiver(packets), truncated);
+    }
+
+    /// <summary>Entfernt den Paket-Kopf (VarInt, untere 10 Bit = Paketnummer), falls er vorne steht.</summary>
+    internal static ReadOnlyMemory<byte> WithoutHeader(int id, ReadOnlyMemory<byte> body)
+    {
+        var span = body.Span;
+        uint value = 0;
+        for (var i = 0; i < Math.Min(5, span.Length); i++)
+        {
+            value |= (uint)(span[i] & 0x7F) << (7 * i);
+            if ((span[i] & 0x80) == 0)
+            {
+                return (value & 0x3FF) == id ? body[(i + 1)..] : body;
+            }
+        }
+        return body;
     }
 
     /// <summary>Der Empfänger mit den meisten Paketen, die nur ein Server an das Spiel schickt.</summary>

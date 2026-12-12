@@ -52,6 +52,7 @@ namespace bc::game::packets
         int id = 0;                 // Paketnummer, z. B. 144 = PlayerAuthInput
         const char* data = nullptr; // Inhalt ohne Paket-Kopf, nur während des Aufrufs gültig
         size_t size = 0;
+        bool mayHaveHeader = false; // über write(stream, ctx) gelesen: evtl. steht der Paket-Kopf davor
     };
 
     // Pakete, deren Senden wir mitlesen (Replay: eigene Bewegung, Schläge, Gegenstand in der Hand, Bauen).

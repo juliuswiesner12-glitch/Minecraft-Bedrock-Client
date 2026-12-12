@@ -89,8 +89,10 @@ public sealed class ReplayScript
         var gateCounts = new int[GateIds.Count];
         var entries = new List<ScriptEntry>();
         var skipped = 0;
-        var sentGates = capture.Packets.Any(p => capture.IsSentByGame(p) && IndexOfGate(p.Id) >= 0);
-        foreach (var packet in capture.Packets)
+        var first = LastSessionStart(capture, client);
+        var packets = capture.Packets.Skip(first).ToList();
+        var sentGates = packets.Any(p => capture.IsSentByGame(p) && IndexOfGate(p.Id) >= 0);
+        foreach (var packet in packets)
         {
             if (packet.Receiver != client)
             {
@@ -101,8 +103,10 @@ public sealed class ReplayScript
                 }
                 continue;
             }
-            if (SkippedIds.Contains(packet.Id))
+            if (SkippedIds.Contains(packet.Id)
+                || (packet.Id == PacketIds.NetworkSettings && entries.Exists(e => e.Packet.Id == PacketIds.NetworkSettings)))
             {
+                // Ein zweites NetworkSettings käme unkomprimiert an, obwohl schon komprimiert wird: Das Spiel bräche ab.
                 skipped++;
                 continue;
             }
@@ -193,6 +197,41 @@ public sealed class ReplayScript
             }
             entries[i] = entries[i] with { RequiredGates = required };
         }
+    }
+
+    /// <summary>
+    /// Wo die letzte Verbindung in der Aufnahme beginnt. Manche Server leiten einen nach dem Betreten weiter
+    /// (z. B. von der Lobby auf einen Spielserver): Das Spiel meldet sich dann neu an, mit eigenem NetworkSettings
+    /// und StartGame. Die Aufnahme läuft dabei weiter. Abspielen kann man aber nur EINE Anmeldung, also nehmen
+    /// wir die letzte, nach der noch ein StartGame kam (dort hat man gespielt).
+    /// </summary>
+    /// <returns>Index in <see cref="RawCapture.Packets"/>: direkt nach dem letzten empfangenen Paket davor.</returns>
+    internal static int LastSessionStart(RawCapture capture, byte client)
+    {
+        var packets = capture.Packets;
+        var sawStartGame = false;
+        for (var i = packets.Count - 1; i >= 0; i--)
+        {
+            if (packets[i].Receiver != client)
+            {
+                continue;
+            }
+            if (packets[i].Id == PacketIds.StartGame)
+            {
+                sawStartGame = true;
+            }
+            else if (packets[i].Id == PacketIds.NetworkSettings && sawStartGame)
+            {
+                // Auch die gesendeten Pakete direkt davor gehören dazu (RequestNetworkSettings im Einzelspieler).
+                var start = i;
+                while (start > 0 && packets[start - 1].Receiver != client)
+                {
+                    start--;
+                }
+                return start;
+            }
+        }
+        return 0;
     }
 
     internal static int IndexOfGate(int packetId)

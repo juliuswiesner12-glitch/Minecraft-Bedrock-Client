@@ -165,6 +165,48 @@ public class SpectatorTests
         Assert.Single(script.Entries, e => e.Packet.Id == PacketIds.MovePlayer);
     }
 
+    [Fact]
+    public void After_a_server_transfer_only_the_last_login_is_played()
+    {
+        // Lobby → Weiterleitung (Transfer) → neue Anmeldung beim Spielserver, alles in einer Aufnahme.
+        const byte game = 0;
+        var lobbyStart = Body(11, 50);
+        var bytes = new CaptureBuilder()
+            .Add(1, game, PacketIds.NetworkSettings, NetworkSettings())
+            .Add(2, game, PacketIds.StartGame, lobbyStart)
+            .Add(3, game, 85, Body(85, 10)) // Transfer
+            .Add(10, game, PacketIds.NetworkSettings, NetworkSettings())
+            .Add(11, game, PacketIds.PlayStatus, [0, 0, 0, 0])
+            .Add(12, game, PacketIds.StartGame, StartGame())
+            .Add(13, game, PacketIds.PlayStatus, [0, 0, 0, 3])
+            .Add(14, game, PacketIds.NetworkSettings, NetworkSettings()) // verirrtes drittes: fällt weg
+            .ToArray();
+
+        var script = ReplayScript.FromCapture(RawCapture.Parse(bytes));
+
+        Assert.Equal(10u, script.Entries[0].TimeMs);
+        Assert.Single(script.Entries, e => e.Packet.Id == PacketIds.NetworkSettings);
+        Assert.Single(script.Entries, e => e.Packet.Id == PacketIds.StartGame);
+        Assert.Single(script.Entries, e => e.Packet.Id == PacketIds.AddPlayer);
+    }
+
+    [Fact]
+    public void Sent_packet_read_with_header_loses_the_header()
+    {
+        var input = InputBody(new Vector3(1, 2, 3));
+        var withHeader = new byte[] { 0x90, 0x01 }.Concat(input).ToArray(); // 144 als VarInt
+
+        var capture = RawCapture.Parse(new CaptureBuilder()
+            .Add(1, 0, PacketIds.StartGame, StartGame())
+            .Add(2, RawCapture.SentByGameMaybeHeaderReceiver, PacketIds.PlayerAuthInput, withHeader)
+            .Add(3, RawCapture.SentByGameMaybeHeaderReceiver, PacketIds.PlayerAuthInput, input)
+            .ToArray());
+
+        var sent = capture.Packets.Where(capture.IsSentByGame).ToList();
+        Assert.All(sent, p => Assert.Equal(RawCapture.SentByGameReceiver, p.Receiver));
+        Assert.All(sent, p => Assert.Equal(input, p.Body.ToArray()));
+    }
+
     // ------------------------------------------------------------------ Testdaten
 
     private static ReadOnlyMemory<byte> Single(ReplayScript script, int id) =>

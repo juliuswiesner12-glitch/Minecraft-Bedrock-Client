@@ -43,6 +43,9 @@ namespace bc::replay::diagnostics
         // Empfänger-Nummer in packets-raw.bin für Pakete, die das Spiel an einen fremden Server SENDET.
         // (Gegenstück: RawCapture.SentByGameReceiver im Kairo Client.)
         constexpr uint8_t kSentByGame = 0x80;
+        // Dasselbe, aber über write(stream, ctx) gelesen: Vielleicht steht der Paket-Kopf noch davor.
+        constexpr uint8_t kSentByGameMaybeHeader = 0x81;
+        std::atomic<uint64_t> g_sentWithContext{0};
 
         // Rohdaten nur für die ersten Minuten, damit die Datei nicht riesig wird.
         constexpr uint64_t kRawByteLimit = 300ull * 1024 * 1024;
@@ -165,7 +168,9 @@ namespace bc::replay::diagnostics
                 return;
             g_sent.counts[sent.id].fetch_add(1, std::memory_order_relaxed);
             g_sent.bytes[sent.id].fetch_add(sent.size, std::memory_order_relaxed);
-            AppendRaw(kSentByGame, sent.id, sent.data, sent.size);
+            if (sent.mayHaveHeader)
+                g_sentWithContext.fetch_add(1, std::memory_order_relaxed);
+            AppendRaw(sent.mayHaveHeader ? kSentByGameMaybeHeader : kSentByGame, sent.id, sent.data, sent.size);
         }
 
         // Datensatz für packets-raw.bin anhängen (wird im Hintergrund geschrieben).
@@ -270,7 +275,8 @@ namespace bc::replay::diagnostics
                     count += g_sent.counts[id].load();
                     bytes += g_sent.bytes[id].load();
                 }
-                text += std::format("Vom Spiel gesendet (nur auf fremden Servern): {} Pakete, {}\n", count, Megabytes(bytes));
+                text += std::format("Vom Spiel gesendet (nur auf fremden Servern): {} Pakete, {} (davon über write(ctx): {})\n",
+                                    count, Megabytes(bytes), g_sentWithContext.load());
                 for (const int id : game::packets::kObservedSentIds)
                     text += std::format("  {:>4}  {:<44} {:>9}\n", id, game::packets::Name(id), g_sent.counts[id].load());
                 text += "\n";
@@ -328,6 +334,7 @@ namespace bc::replay::diagnostics
                 for (auto& f : receiver.failures)
                     f = 0;
             }
+            g_sentWithContext = 0;
             for (auto& c : g_sent.counts)
                 c = 0;
             for (auto& b : g_sent.bytes)

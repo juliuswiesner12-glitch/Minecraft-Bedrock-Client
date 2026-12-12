@@ -169,6 +169,16 @@ namespace bc::game::packets
             BC_EXCEPT { return false; }
         }
 
+        bool SafeReadPointer(const void* address, const void** out)
+        {
+            BC_TRY
+            {
+                *out = *static_cast<const void* const*>(address);
+                return true;
+            }
+            BC_EXCEPT { return false; }
+        }
+
         // Wie viele Bytes stehen im Puffer des Streams? (Puffer = std::string, auf den +0x48 zeigt.)
         bool SafeStreamSize(const GameStream* stream, size_t* size)
         {
@@ -219,21 +229,30 @@ namespace bc::game::packets
         size_t g_hookCount = 0;
         std::atomic<Observer> g_observer{nullptr};
 
-        // Sende-Hooks: die write-Funktionen der Paketarten aus kObservedSentIds.
+        // Sende-Hooks: die write-Funktionen der Paketarten aus kObservedSentIds, plus die gemeinsame
+        // write(stream, ctx), falls das Spiel beim Senden nur diese aufruft.
         constexpr size_t kMaxWriteHooks = std::size(kObservedSentIds);
+        using WriteWithContextFn = void (*)(const void* packet, GameStream* stream, void* context, void* extra);
 
         struct WriteHook
         {
             std::atomic<WriteFn> original{nullptr};
-            int id = 0;
+            int id = -1; // -1 = mehrere Paketarten teilen sich diese Funktion -> Nummer zur Laufzeit lesen
         };
 
         std::array<WriteHook, kMaxWriteHooks> g_writeHooks;
         size_t g_writeHookCount = 0;
+        std::atomic<WriteWithContextFn> g_writeWithContextOriginal{nullptr};
         std::atomic<SentObserver> g_sentObserver{nullptr};
+
+        // Baupläne (vtables) aller Paketarten, sortiert. Damit prüfen wir in den Sende-Hooks, dass wirklich ein
+        // Paket umgewandelt wird, bevor wir es nach seiner Nummer fragen.
+        std::vector<const void*> g_packetVtables;
 
         // Ist gesetzt, solange WIR ein Paket umwandeln (Serialize). Das ist kein Senden des Spiels.
         thread_local bool t_ownSerialize = false;
+        // Hat write(stream) das Paket schon mitgelesen? Dann lässt write(stream, ctx) es aus.
+        thread_local bool t_capturedInWrite = false;
 
         const void* g_streamVtable = nullptr;
         std::vector<std::string> g_names(kMaxPacketId);
@@ -267,6 +286,44 @@ namespace bc::game::packets
             return detours;
         }
 
+        bool IsObservedSentId(int id)
+        {
+            return std::find(std::begin(kObservedSentIds), std::end(kObservedSentIds), id) != std::end(kObservedSentIds);
+        }
+
+        // Paketnummer eines Objekts, aber nur, wenn es sicher ein Paket ist. -1 sonst.
+        int CheckedPacketId(const void* packet)
+        {
+            if (!packet)
+                return -1;
+            const void* vtable = nullptr;
+            if (!SafeReadPointer(packet, &vtable))
+                return -1;
+            if (!std::binary_search(g_packetVtables.begin(), g_packetVtables.end(), vtable))
+                return -1;
+            int id = -1;
+            return SafeGetId(packet, &id) ? id : -1;
+        }
+
+        // Liest ab, was seit "before" neu im Puffer steht, und meldet es dem Beobachter.
+        bool ReportWritten(SentObserver observer, int id, const GameStream* stream, size_t before, bool withContext)
+        {
+            size_t after = 0;
+            if (!SafeStreamSize(stream, &after) || after <= before || after - before > (16u << 20))
+                return false;
+            thread_local std::string copy;
+            copy.resize(after - before);
+            if (!SafeStreamCopy(stream, before, copy.size(), copy.data()))
+                return false;
+            Sent sent;
+            sent.id = id;
+            sent.data = copy.data();
+            sent.size = copy.size();
+            sent.mayHaveHeader = withContext;
+            observer(sent);
+            return true;
+        }
+
         template <size_t I>
         void WriteDetour(const void* packet, GameStream* stream)
         {
@@ -279,22 +336,13 @@ namespace bc::game::packets
                 original(packet, stream);
                 return;
             }
+            const int id = hook.id >= 0 ? hook.id : CheckedPacketId(packet);
 
             original(packet, stream);
 
             // Was jetzt neu im Puffer steht, ist genau dieses Paket (ohne Kopf).
-            size_t after = 0;
-            if (!SafeStreamSize(stream, &after) || after <= before || after - before > (16u << 20))
-                return;
-            thread_local std::string copy;
-            copy.resize(after - before);
-            if (!SafeStreamCopy(stream, before, copy.size(), copy.data()))
-                return;
-            Sent sent;
-            sent.id = hook.id;
-            sent.data = copy.data();
-            sent.size = copy.size();
-            observer(sent);
+            if (IsObservedSentId(id) && ReportWritten(observer, id, stream, before, false))
+                t_capturedInWrite = true;
         }
 
         template <size_t... I>
@@ -307,6 +355,29 @@ namespace bc::game::packets
         {
             static const auto detours = MakeWriteDetours(std::make_index_sequence<kMaxWriteHooks>{});
             return detours;
+        }
+
+        // write(stream, ctx): bei allen Paketen dieselbe Funktion. Ruft sie intern write(stream) auf, hat das
+        // schon WriteDetour erledigt. Sonst lesen wir hier ab (dann evtl. mit Paket-Kopf davor).
+        void WriteWithContextDetour(const void* packet, GameStream* stream, void* context, void* extra)
+        {
+            const WriteWithContextFn original = g_writeWithContextOriginal.load(std::memory_order_relaxed);
+            const SentObserver observer = g_sentObserver.load(std::memory_order_acquire);
+            size_t before = 0;
+            if (!observer || t_ownSerialize || !stream || !SafeStreamSize(stream, &before))
+            {
+                original(packet, stream, context, extra);
+                return;
+            }
+            const int id = CheckedPacketId(packet);
+            const bool previous = t_capturedInWrite;
+            t_capturedInWrite = false;
+
+            original(packet, stream, context, extra);
+
+            if (!t_capturedInWrite && IsObservedSentId(id))
+                ReportWritten(observer, id, stream, before, true);
+            t_capturedInWrite = previous;
         }
 
         // Anfang der Funktion, in der "address" liegt (aus den Ausnahme-Tabellen der .exe).
@@ -532,27 +603,60 @@ namespace bc::game::packets
                 if (MH_QueueEnableHook(handle) == MH_OK)
                     ++queued;
             }
-            // Sende-Hooks: nur write-Funktionen, die zu GENAU EINER Paketart gehören. Eine geteilte Funktion
-            // (z. B. bei leeren Paketen) könnte auch anderswo im Spiel laufen; die lassen wir aus.
+            // Sende-Hooks. Teilen sich mehrere Paketarten eine write-Funktion (neuere Pakete nutzen eine
+            // gemeinsame), fragt der Hook zur Laufzeit nach der Nummer; vorher prüft er am Bauplan, dass es
+            // wirklich ein Paket ist (g_packetVtables).
+            for (const SharedPacket& shared : g_keepAlive)
+                g_packetVtables.push_back(*static_cast<const void* const*>(shared.packet));
+            std::sort(g_packetVtables.begin(), g_packetVtables.end());
+            g_packetVtables.erase(std::unique(g_packetVtables.begin(), g_packetVtables.end()), g_packetVtables.end());
+
             std::map<void*, int> writeUsers;
             for (const Found& f : found)
                 ++writeUsers[f.write];
-            size_t writeQueued = 0;
+            std::map<void*, int> writeTargets; // Funktion -> Paketnummer (-1 bei mehreren)
             for (const int wanted : kObservedSentIds)
             {
                 const auto it = std::find_if(found.begin(), found.end(), [&](const Found& f) { return f.id == wanted; });
-                if (it == found.end() || writeUsers[it->write] != 1 || uniqueHandles.contains(it->write) ||
-                    g_writeHookCount >= kMaxWriteHooks)
-                    continue;
+                if (it != found.end() && !uniqueHandles.contains(it->write))
+                    writeTargets.emplace(it->write, writeUsers[it->write] == 1 ? wanted : -1);
+            }
+            size_t writeQueued = 0, writeShared = 0;
+            for (const auto& [target, id] : writeTargets)
+            {
+                if (g_writeHookCount >= kMaxWriteHooks)
+                    break;
                 WriteHook& hook = g_writeHooks[g_writeHookCount];
                 WriteFn original = nullptr;
-                if (MH_CreateHook(it->write, WriteDetours()[g_writeHookCount], reinterpret_cast<void**>(&original)) != MH_OK)
+                if (MH_CreateHook(target, WriteDetours()[g_writeHookCount], reinterpret_cast<void**>(&original)) != MH_OK)
                     continue;
-                hook.id = wanted;
+                hook.id = id;
                 hook.original = original;
                 ++g_writeHookCount;
-                if (MH_QueueEnableHook(it->write) == MH_OK)
+                if (MH_QueueEnableHook(target) == MH_OK)
+                {
                     ++writeQueued;
+                    writeShared += id < 0 ? 1 : 0;
+                }
+            }
+
+            // Die gemeinsame write(stream, ctx) (die mit den meisten Nutzern, siehe Plausibilitätsprüfung oben).
+            const void* commonWithContext = nullptr;
+            for (const auto& [address, count] : withContextCount)
+                if (count == most)
+                    commonWithContext = address;
+            bool withContextHooked = false;
+            if (commonWithContext && !uniqueHandles.contains(const_cast<void*>(commonWithContext)) &&
+                !writeTargets.contains(const_cast<void*>(commonWithContext)))
+            {
+                WriteWithContextFn original = nullptr;
+                void* target = const_cast<void*>(commonWithContext);
+                if (MH_CreateHook(target, reinterpret_cast<void*>(&WriteWithContextDetour),
+                                  reinterpret_cast<void**>(&original)) == MH_OK)
+                {
+                    g_writeWithContextOriginal = original;
+                    withContextHooked = MH_QueueEnableHook(target) == MH_OK;
+                }
             }
 
             // Alle auf einmal aktivieren: Minecraft wird dafür nur einmal kurz angehalten.
@@ -564,9 +668,10 @@ namespace bc::game::packets
 
             g_description = std::format("createPacket: {}\n{}\nPaketarten: {} gültig, {} unpassend\n"
                                         "Dispatcher-Hooks: {} von {} aktiv\n"
-                                        "Sende-Hooks: {} von {} aktiv\n",
+                                        "Sende-Hooks: {} write-Funktionen ({} davon geteilt), write(ctx): {}\n",
                                         create.detail, streamDetail, found.size(), wrongId, queued,
-                                        uniqueHandles.size(), writeQueued, std::size(kObservedSentIds));
+                                        uniqueHandles.size(), writeQueued, writeShared,
+                                        withContextHooked ? "ja" : "nein");
             log::Info("Paket-Hooks: {} Paketarten, {} Dispatcher und {} Sende-Funktionen eingehängt. {}", found.size(),
                       queued, writeQueued, streamDetail);
             return true;
