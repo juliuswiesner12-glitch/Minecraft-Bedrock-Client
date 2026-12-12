@@ -11,11 +11,11 @@
     <AssemblyName>BedrockClient</AssemblyName>
   </PropertyGroup>
 
+  <!-- Hinweis: Windows-DPAPI (System.Security.Cryptography.ProtectedData) ist in WPF-Projekten
+       bereits enthalten und braucht kein eigenes NuGet-Paket. -->
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
-    <!-- Windows-DPAPI zum Verschlüsseln des gespeicherten Anmelde-Tokens -->
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
 
   <ItemGroup>
