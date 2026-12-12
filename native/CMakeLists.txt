@@ -69,6 +69,9 @@ add_library(BedrockClientMods SHARED
     src/core/Log.cpp
     src/core/Config.cpp
     src/core/Paths.cpp
+    src/game/GameHooks.cpp
+    src/game/GameVersion.cpp
+    src/game/Signatures.cpp
     src/hooks/RenderHook.cpp
     src/hooks/InputHook.cpp
     src/mods/ModManager.cpp
@@ -90,7 +93,7 @@ set_target_properties(imgui minhook PROPERTIES
 
 target_include_directories(BedrockClientMods PRIVATE src)
 target_compile_definitions(BedrockClientMods PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
-target_link_libraries(BedrockClientMods PRIVATE imgui minhook d3d11 dxgi d3dcompiler dwmapi shell32 user32 ole32)
+target_link_libraries(BedrockClientMods PRIVATE imgui minhook d3d11 dxgi d3dcompiler dwmapi shell32 user32 ole32 version)
 
 if(MSVC)
     target_compile_options(BedrockClientMods PRIVATE /W4 /permissive- /utf-8)

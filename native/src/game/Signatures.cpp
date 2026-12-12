@@ -1,0 +1,279 @@
+#include "game/Signatures.h"
+
+#include "core/Log.h"
+#include "core/Paths.h"
+
+#include <windows.h>
+
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <optional>
+#include <vector>
+
+namespace bc::game
+{
+    namespace
+    {
+        // -------------------------------------------------------------------
+        // Eingebaute Signaturen, neueste zuerst.
+        //
+        // Quelle: öffentlich bekannte Muster aus der Bedrock-Modding-Szene
+        // (u. a. das Open-Source-Projekt Flarial, flarialmc/dll-oss). Es sind
+        // nur Byte-Muster aus Minecraft selbst, kein fremder Code.
+        // Sie stammen von Minecraft 1.21.1xx bis 26.0. Ob sie zur installierten
+        // Version passen, zeigt erst der Test – deshalb die Prüfung "genau einmal".
+        // -------------------------------------------------------------------
+        const std::map<std::string, std::vector<std::string>>& BuiltIn()
+        {
+            static const std::map<std::string, std::vector<std::string>> table = {
+                // float Options::getGamma(Options*) – liefert die Helligkeit (0.0 – 1.0).
+                {"Options::getGamma",
+                 {
+                     "48 83 EC 28 48 8B 01 48 8D 54 24 30 41 B8 36 00 00 00", // 1.21.130 – 26.0
+                     "48 83 EC 28 48 8B 01 48 8D 54 24 30 41 B8 34 00 00 00", // 1.21.110 – 1.21.120
+                 }},
+                // float LevelRendererPlayer::getFov(LevelRendererPlayer*, float, void*, void*)
+                // – liefert das Sichtfeld in Grad. Für die Hand wird sie mit genau 70 aufgerufen.
+                {"LevelRendererPlayer::getFov",
+                 {
+                     "4C 8B DC 53 48 83 EC ? 0F 29 74 24",                                   // 1.21.120 – 26.0
+                     "48 8B ? 48 89 ? ? 48 89 ? ? 57 48 81 EC ? ? ? ? 0F 29 ? ? 0F 29 ? ? 44 0F ? ? ? 44 0F ? ? "
+                     "? 48 8B ? ? ? ? ? 48 33 ? 48 89 ? ? ? 41 0F", // ältere 1.21.x
+                 }},
+            };
+            return table;
+        }
+
+        // Muster aus signatures.cfg (vom Benutzer). Einmal beim ersten Zugriff gelesen.
+        const std::map<std::string, std::vector<std::string>>& UserOverrides()
+        {
+            static const std::map<std::string, std::vector<std::string>> table = []
+            {
+                std::map<std::string, std::vector<std::string>> result;
+                std::ifstream input(paths::SignatureFile());
+                std::string line;
+                while (std::getline(input, line))
+                {
+                    if (line.empty() || line[0] == '#')
+                        continue;
+                    const auto separator = line.find('=');
+                    if (separator == std::string::npos)
+                        continue;
+                    auto trim = [](std::string text)
+                    {
+                        const auto first = text.find_first_not_of(" \t\r");
+                        const auto last = text.find_last_not_of(" \t\r");
+                        return first == std::string::npos ? std::string() : text.substr(first, last - first + 1);
+                    };
+                    result[trim(line.substr(0, separator))].push_back(trim(line.substr(separator + 1)));
+                }
+                if (!result.empty())
+                    log::Info("signatures.cfg: {} eigene Signatur(en) geladen.", result.size());
+                return result;
+            }();
+            return table;
+        }
+
+        // "48 8B ? 01" -> Bytes + Maske. std::nullopt bei Tippfehlern.
+        struct Pattern
+        {
+            std::vector<uint8_t> bytes;
+            std::vector<bool> mask; // true = Byte muss passen
+        };
+
+        std::optional<Pattern> Parse(const std::string& text)
+        {
+            Pattern pattern;
+            size_t i = 0;
+            while (i < text.size())
+            {
+                if (text[i] == ' ')
+                {
+                    ++i;
+                    continue;
+                }
+                if (text[i] == '?')
+                {
+                    pattern.bytes.push_back(0);
+                    pattern.mask.push_back(false);
+                    while (i < text.size() && text[i] == '?')
+                        ++i;
+                    continue;
+                }
+                if (i + 1 >= text.size())
+                    return std::nullopt;
+                char digits[3] = {text[i], text[i + 1], 0};
+                char* end = nullptr;
+                const long value = std::strtol(digits, &end, 16);
+                if (end != digits + 2)
+                    return std::nullopt;
+                pattern.bytes.push_back(static_cast<uint8_t>(value));
+                pattern.mask.push_back(true);
+                i += 2;
+            }
+            // Ein sinnvolles Muster braucht genug feste Bytes.
+            size_t fixed = 0;
+            for (bool m : pattern.mask)
+                fixed += m ? 1 : 0;
+            if (fixed < 8)
+                return std::nullopt;
+            return pattern;
+        }
+
+        struct Range
+        {
+            const uint8_t* begin;
+            const uint8_t* end;
+        };
+
+        // Lesbare Bereiche mit ausführbarem Code in Minecraft.exe (Abschnitt ".text").
+        const std::vector<Range>& CodeRanges()
+        {
+            static const std::vector<Range> ranges = []
+            {
+                std::vector<Range> result;
+                auto* base = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
+                if (!base)
+                    return result;
+                const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+                if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+                    return result;
+                const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+                if (nt->Signature != IMAGE_NT_SIGNATURE)
+                    return result;
+
+                const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+                for (WORD s = 0; s < nt->FileHeader.NumberOfSections; ++s, ++section)
+                {
+                    if (!(section->Characteristics & IMAGE_SCN_MEM_EXECUTE))
+                        continue;
+                    const uint8_t* cursor = base + section->VirtualAddress;
+                    const uint8_t* sectionEnd = cursor + section->Misc.VirtualSize;
+
+                    // Nur Speicher lesen, der wirklich lesbar ist (sonst Absturz).
+                    while (cursor < sectionEnd)
+                    {
+                        MEMORY_BASIC_INFORMATION info{};
+                        if (!VirtualQuery(cursor, &info, sizeof(info)))
+                            break;
+                        const auto* regionEnd = static_cast<const uint8_t*>(info.BaseAddress) + info.RegionSize;
+                        if (regionEnd > sectionEnd)
+                            regionEnd = sectionEnd;
+                        const DWORD readable = PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_READONLY |
+                                               PAGE_READWRITE | PAGE_EXECUTE_WRITECOPY | PAGE_WRITECOPY;
+                        if (info.State == MEM_COMMIT && (info.Protect & readable) && !(info.Protect & PAGE_GUARD))
+                            result.push_back({cursor, regionEnd});
+                        cursor = regionEnd;
+                    }
+                }
+                return result;
+            }();
+            return ranges;
+        }
+
+        size_t Scan(const Pattern& pattern, size_t limit, void** firstMatch)
+        {
+            // Ein festes Byte als "Anker" wählen, nach dem wir mit memchr (sehr schnell) springen.
+            // Häufige Bytes wie 48 oder CC bremsen, deshalb das erste seltenere nehmen.
+            size_t anchor = 0;
+            for (size_t i = 0; i < pattern.bytes.size(); ++i)
+            {
+                if (!pattern.mask[i])
+                    continue;
+                anchor = i;
+                const uint8_t b = pattern.bytes[i];
+                if (b != 0x48 && b != 0xCC && b != 0x00 && b != 0x89 && b != 0x8B)
+                    break;
+            }
+            const uint8_t anchorByte = pattern.bytes[anchor];
+            const size_t length = pattern.bytes.size();
+
+            size_t count = 0;
+            for (const Range& range : CodeRanges())
+            {
+                if (static_cast<size_t>(range.end - range.begin) < length)
+                    continue;
+                const uint8_t* last = range.end - length; // letzte mögliche Startposition
+                const uint8_t* cursor = range.begin + anchor;
+                while (cursor <= last + anchor)
+                {
+                    cursor = static_cast<const uint8_t*>(
+                        std::memchr(cursor, anchorByte, static_cast<size_t>(last + anchor - cursor) + 1));
+                    if (!cursor)
+                        break;
+                    const uint8_t* start = cursor - anchor;
+                    bool match = true;
+                    for (size_t i = 0; i < length; ++i)
+                    {
+                        if (pattern.mask[i] && start[i] != pattern.bytes[i])
+                        {
+                            match = false;
+                            break;
+                        }
+                    }
+                    if (match)
+                    {
+                        if (count == 0 && firstMatch)
+                            *firstMatch = const_cast<uint8_t*>(start);
+                        if (++count >= limit)
+                            return count;
+                    }
+                    ++cursor;
+                }
+            }
+            return count;
+        }
+    }
+
+    size_t CountMatches(const std::string& text, size_t limit, void** firstMatch)
+    {
+        const auto pattern = Parse(text);
+        if (!pattern)
+            return 0;
+        return Scan(*pattern, limit, firstMatch);
+    }
+
+    SignatureResult FindFunction(const std::string& name)
+    {
+        SignatureResult result;
+        std::vector<std::pair<std::string, std::string>> candidates; // (Muster, Herkunft)
+
+        if (auto it = UserOverrides().find(name); it != UserOverrides().end())
+            for (const auto& p : it->second)
+                candidates.emplace_back(p, "signatures.cfg");
+        if (auto it = BuiltIn().find(name); it != BuiltIn().end())
+            for (const auto& p : it->second)
+                candidates.emplace_back(p, "eingebaut");
+
+        if (candidates.empty())
+        {
+            result.detail = "keine Signatur bekannt";
+            return result;
+        }
+
+        std::string tried;
+        int index = 0;
+        for (const auto& [pattern, source] : candidates)
+        {
+            ++index;
+            if (!Parse(pattern))
+            {
+                tried += std::format(" #{} ({}): ungültiges Muster;", index, source);
+                continue;
+            }
+            void* address = nullptr;
+            const size_t matches = CountMatches(pattern, 2, &address);
+            if (matches == 1)
+            {
+                result.address = address;
+                result.detail = std::format("Muster #{} ({}) passt genau einmal", index, source);
+                return result;
+            }
+            tried += matches == 0 ? std::format(" #{} ({}): nicht gefunden;", index, source)
+                                  : std::format(" #{} ({}): mehrfach gefunden, zu unsicher;", index, source);
+        }
+        result.detail = "kein passendes Muster:" + tried;
+        return result;
+    }
+}

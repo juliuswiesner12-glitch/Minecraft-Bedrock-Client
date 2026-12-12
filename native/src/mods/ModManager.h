@@ -12,12 +12,18 @@ namespace bc::mods
     public:
         void Initialize();
 
+        // Legt die Hooks in Minecraft-Interna an (siehe game/GameHooks.h).
+        void InstallGameHooks();
+
         void OnFrameStart(const render::FrameContext& frame);
         void OnRender();
 
         void Save();
 
         const std::vector<std::unique_ptr<Mod>>& All() const { return m_mods; }
+
+        // Hauptschalter für Hooks in Minecraft-Interna. Wirkt ab dem nächsten Start.
+        bool gameHooksEnabled = true;
 
     private:
         std::vector<std::unique_ptr<Mod>> m_mods;

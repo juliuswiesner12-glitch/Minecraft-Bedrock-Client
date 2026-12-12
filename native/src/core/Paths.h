@@ -13,6 +13,9 @@ namespace bc::paths
     // Protokoll der DLL. Erste Anlaufstelle, wenn etwas nicht funktioniert.
     std::filesystem::path LogFile();
 
+    // Optionale Datei mit eigenen Signaturen (überschreibt die eingebauten, siehe game/Signatures.h).
+    std::filesystem::path SignatureFile();
+
     // Einstellungen der WPF-App (wir lesen daraus nur die Akzentfarbe).
     std::filesystem::path AppSettingsFile();
 }

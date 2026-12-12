@@ -28,5 +28,7 @@ namespace bc::paths
 
     std::filesystem::path LogFile() { return DataDirectory() / L"mods.log"; }
 
+    std::filesystem::path SignatureFile() { return DataDirectory() / L"signatures.cfg"; }
+
     std::filesystem::path AppSettingsFile() { return DataDirectory() / L"settings.json"; }
 }

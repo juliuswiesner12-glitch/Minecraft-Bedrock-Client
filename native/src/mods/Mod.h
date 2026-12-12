@@ -31,6 +31,11 @@ namespace bc::mods
 
         bool enabled = false;
 
+        // Einmal beim Start, vor dem Aktivieren aller Hooks: Hooks in Minecraft-Interna
+        // anlegen (über game::CreateHook). Wird immer aufgerufen, auch bei inaktivem Mod,
+        // damit man den Mod später im Menü einschalten kann.
+        virtual void InstallHooks() {}
+
         // Vor dem ImGui-Frame, mit Zugriff auf die Grafik. Nur bei aktivem Mod.
         virtual void OnFrameStart(const render::FrameContext&) {}
 

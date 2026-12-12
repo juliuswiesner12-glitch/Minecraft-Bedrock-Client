@@ -3,6 +3,7 @@
 #include "core/Log.h"
 #include "core/Paths.h"
 #include "core/State.h"
+#include "game/GameHooks.h"
 #include "mods/CpsCounter.h"
 #include "mods/FpsCounter.h"
 #include "mods/Keystrokes.h"
@@ -37,10 +38,19 @@ namespace bc::mods
         m_config->Load();
 
         State().menuKey = m_config->GetInt("menu.key", 'K');
+        gameHooksEnabled = m_config->GetBool("gamehooks.enabled", true);
         for (auto& mod : m_mods)
             mod->Load(*m_config);
 
         log::Info("{} Mods geladen.", m_mods.size());
+    }
+
+    void ModManager::InstallGameHooks()
+    {
+        game::BeginSession(gameHooksEnabled);
+        for (auto& mod : m_mods)
+            mod->InstallHooks();
+        game::FinishInstall();
     }
 
     void ModManager::OnFrameStart(const render::FrameContext& frame)
@@ -62,6 +72,7 @@ namespace bc::mods
         if (!m_config)
             return;
         m_config->SetInt("menu.key", State().menuKey);
+        m_config->SetBool("gamehooks.enabled", gameHooksEnabled);
         for (const auto& mod : m_mods)
             mod->Save(*m_config);
         m_config->Save();

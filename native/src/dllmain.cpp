@@ -11,6 +11,7 @@
 // ===========================================================================
 #include "core/Log.h"
 #include "core/State.h"
+#include "game/GameHooks.h"
 #include "hooks/InputHook.h"
 #include "hooks/RenderHook.h"
 #include "mods/ModManager.h"
@@ -47,6 +48,10 @@ namespace
 
         input::Install(static_cast<HMODULE>(module));
 
+        // Hooks in Minecraft selbst (Fullbright, FOV-Zoom). Jeder ist optional:
+        // Fehlt eine Signatur, läuft alles andere normal weiter (siehe game/GameHooks.h).
+        mods::Manager().InstallGameHooks();
+
         if (!render::Install())
         {
             log::Info("Overlay konnte nicht eingerichtet werden.");
@@ -71,6 +76,11 @@ namespace
     }
 }
 
+namespace
+{
+    bool g_attached = false;
+}
+
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
 {
     if (reason == DLL_PROCESS_ATTACH)
@@ -78,11 +88,17 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
         DisableThreadLibraryCalls(module);
         if (AlreadyLoaded())
             return FALSE;
+        g_attached = true;
 
         // Bewusst kein Entladen: Die DLL bleibt bis zum Beenden von Minecraft aktiv.
         // Das vermeidet Abstürze, falls gerade ein Bild gezeichnet wird.
         if (HANDLE thread = CreateThread(nullptr, 0, InitializeThread, module, 0, nullptr))
             CloseHandle(thread);
+    }
+    else if (reason == DLL_PROCESS_DETACH && g_attached)
+    {
+        // Minecraft wird normal beendet: kein Absturz, Absturzschutz zurücksetzen.
+        bc::game::EndSession();
     }
     return TRUE;
 }
