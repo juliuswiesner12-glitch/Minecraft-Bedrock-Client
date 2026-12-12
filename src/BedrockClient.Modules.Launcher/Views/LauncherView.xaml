@@ -1,0 +1,112 @@
+<UserControl x:Class="BedrockClient.Modules.Launcher.Views.LauncherView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:BedrockClient.Modules.Launcher.ViewModels"
+             xmlns:conv="clr-namespace:BedrockClient.UI.Converters;assembly=BedrockClient.UI"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:LauncherViewModel}"
+             d:DesignWidth="900" d:DesignHeight="700">
+
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+        <conv:BoolToVisibilityConverter x:Key="InverseBoolToVisibility" Invert="True" />
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="40,32,40,40" MaxWidth="900" HorizontalAlignment="Left">
+
+            <TextBlock Text="Spielen" Style="{DynamicResource PageTitleText}" />
+            <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}"
+                       Text="Startet Minecraft Bedrock. Auf Wunsch wird das Mod-Menü mitgeladen – im Spiel mit K öffnen." />
+
+            <!-- ================= Start ================= -->
+            <Border Margin="0,24,0,0" Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{DynamicResource PrimaryButton}" Padding="28,12" FontSize="16"
+                                Command="{Binding PlayCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE768;" Style="{DynamicResource IconText}" FontSize="16"
+                                           Foreground="{DynamicResource AccentForegroundBrush}" />
+                                <TextBlock Margin="10,0,0,0" Text="Minecraft starten" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                        <Button Margin="12,0,0,0" Style="{DynamicResource SecondaryButton}"
+                                Content="Abbrechen" Command="{Binding CancelCommand}"
+                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+
+                    <!-- Status -->
+                    <TextBlock Margin="0,16,0,0" Text="{Binding StatusText}" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <Border Margin="0,16" Height="1" Background="{DynamicResource BorderLineBrush}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Mod-Menü laden" Style="{DynamicResource BaseText}" />
+                            <TextBlock Margin="0,2,0,0" Style="{DynamicResource CaptionText}" TextWrapping="Wrap"
+                                       Text="Keystrokes, CPS, FPS und Zoom. Öffnen im Spiel mit K (Taste im Menü änderbar)." />
+                        </StackPanel>
+                        <CheckBox Grid.Column="1" VerticalAlignment="Center"
+                                  Style="{DynamicResource ToggleSwitchStyle}"
+                                  IsChecked="{Binding LoadModMenu}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ================= Mod-Datei ================= -->
+            <TextBlock Margin="0,28,0,12" Text="Mod-Datei" Style="{DynamicResource SectionTitleText}" />
+            <Border Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal"
+                                Visibility="{Binding ModLibraryFound, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="&#xE73E;" Style="{DynamicResource IconText}" Foreground="{DynamicResource AccentBrush}" />
+                        <TextBlock Margin="10,0,0,0" Text="Gefunden" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding ModLibraryFound, Converter={StaticResource InverseBoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7BA;" Style="{DynamicResource IconText}" Foreground="{DynamicResource DangerBrush}" />
+                            <TextBlock Margin="10,0,0,0" Text="Noch nicht gebaut" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Margin="0,8,0,0" Style="{DynamicResource CaptionText}" TextWrapping="Wrap"
+                                   Text="Die Mod-DLL wird mit Visual Studio (C++) gebaut. Anleitung im README unter „Mod-Menü bauen“. Ohne DLL kannst du Minecraft trotzdem starten, wenn du „Mod-Menü laden“ ausschaltest." />
+                    </StackPanel>
+                    <TextBlock Margin="0,8,0,0" Style="{DynamicResource CaptionText}" TextWrapping="Wrap">
+                        <Run Text="Pfad: " /><Run Text="{Binding ModLibraryPath, Mode=OneWay}" />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <!-- ================= Hinweise ================= -->
+            <TextBlock Margin="0,28,0,12" Text="Gut zu wissen" Style="{DynamicResource SectionTitleText}" />
+            <Border Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{DynamicResource BodyText}" TextWrapping="Wrap"
+                               Text="• Die Mods zeichnen nur über das Spielbild. Sie ändern keine Spielwerte, keine Netzwerkdaten und keine Minecraft-Dateien." />
+                    <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap"
+                               Text="• Teste zuerst im Einzelspieler. Auf Servern nur, wenn dort Clients erlaubt sind – im Zweifel vorher nachfragen." />
+                    <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap"
+                               Text="• Nach einem Minecraft-Neustart sind die Mods wieder weg. Einfach erneut hier starten." />
+                    <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap"
+                               Text="• Probleme? Das Protokoll liegt unter %AppData%\BedrockClient\mods.log." />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

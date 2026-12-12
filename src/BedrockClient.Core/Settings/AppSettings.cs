@@ -30,6 +30,9 @@ public sealed class AppSettings
     /// <summary>Modul, das beim Start geöffnet wird.</summary>
     public string StartModuleId { get; set; } = "dashboard";
 
+    /// <summary>Beim Start von Minecraft das Mod-Menü (Overlay mit Taste K) mitladen.</summary>
+    public bool LoadModMenu { get; set; } = true;
+
     /// <summary>Erstellt eine unabhängige Kopie, damit niemand den gespeicherten Zustand versehentlich verändert.</summary>
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 }

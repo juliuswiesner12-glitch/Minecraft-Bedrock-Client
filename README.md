@@ -5,9 +5,11 @@ Langfristig soll daraus ein Companion-Client für die Bedrock-PvP-Community werd
 Dieser Stand ist das **Grundgerüst**: Fenster, Navigation, Theme-System, Einstellungen, ein Modulsystem,
 auf dem alle späteren Funktionen aufbauen, und die **Grundlage für Benutzerkonten und Premium-Pakete**.
 
-> **Abgrenzung:** Die App greift weder auf den Minecraft-Prozess zu noch verändert sie Spieldateien.
-> Sie liest und schreibt ausschließlich ihre eigenen Dateien unter `%AppData%\BedrockClient\`
-> (Einstellungen, verschlüsselte Anmeldung und – nur in der Entwicklung – die Daten des Test-Servers).
+> **Abgrenzung:** Die App selbst schreibt nur ihre eigenen Dateien unter `%AppData%\BedrockClient\`.
+> Über die Seite **Spielen** kann sie Minecraft starten und ein **Mod-Menü** in das laufende Spiel laden
+> (wie Onix oder Flarial). Die Mods zeichnen ausschließlich über das Spielbild: keine Spielwerte, keine
+> Netzwerkpakete, keine Minecraft-Dateien, keine Vorteile im Kampf oder bei der Bewegung.
+> Details in [Abschnitt 12](#12-spielen-und-mod-menü).
 
 ---
 
@@ -24,6 +26,10 @@ dotnet build                                   # alles bauen
 dotnet test                                    # Unit-Tests ausführen
 dotnet run --project src/BedrockClient.App     # App starten
 ```
+
+Für das Mod-Menü zusätzlich einmal die C++-DLL bauen (siehe [Mod-Menü bauen](#mod-menü-bauen)), **bevor** du die App baust.
+Wer nichts bauen möchte: Jeder Pull Request erzeugt unter *Actions → Lauf → Artifacts* eine fertige App
+inklusive Mod-DLL zum Herunterladen.
 
 In Visual Studio: `BedrockClient.sln` öffnen, `BedrockClient.App` als Startprojekt wählen, F5 drücken.
 
@@ -69,7 +75,18 @@ BedrockClient.sln
 │   ├── BedrockClient.Modules.Dashboard/   Modul: Startseite
 │   ├── BedrockClient.Modules.Statistics/  Modul: Beispiel für ein Premium-Modul (Platzhalter)
 │   ├── BedrockClient.Modules.Account/     Modul: Anmelden, Registrieren, Profil, Pakete, Hinweis "gesperrt"
+│   ├── BedrockClient.Modules.Launcher/    Modul "Spielen": Minecraft starten, Mod-DLL laden (Windows-Teil)
 │   └── BedrockClient.Modules.Settings/    Modul: Einstellungen
+│
+├── native/                            Mod-DLL in C++ (läuft IM Minecraft-Prozess)
+│   ├── CMakeLists.txt                 Bauanleitung; lädt Dear ImGui + MinHook automatisch
+│   └── src/
+│       ├── dllmain.cpp                Einstiegspunkt: startet die Einrichtung in einem eigenen Thread
+│       ├── core/                      Log, Einstellungsdatei (mods.cfg), Pfade, gemeinsamer Zustand
+│       ├── hooks/RenderHook.cpp       Hängt sich in DirectX "Bild anzeigen" (Present) und zeichnet das Overlay
+│       ├── hooks/InputHook.cpp        Taste K, Maus fürs Menü, Klick-Zähler für CPS
+│       ├── mods/                      Mod-Basisklasse, ModManager und die einzelnen Mods
+│       └── ui/                        Mod-Menü und Design (Farben wie in der App)
 │
 └── tests/
     └── BedrockClient.Core.Tests/          xUnit-Tests für Navigation, Einstellungen, Farben, Module, Konten, Premium
@@ -78,10 +95,10 @@ BedrockClient.sln
 ### Abhängigkeiten zwischen den Projekten
 
 ```
-                 BedrockClient.App
-         /         |          |         \
- Modules.Dashboard  .Statistics  .Account  .Settings
-         \         |          |         /
+                       BedrockClient.App
+         /         |          |          |          \
+ Modules.Dashboard  .Launcher  .Statistics  .Account  .Settings
+         \         |          |          |          /
           BedrockClient.UI
                   |
           BedrockClient.Core      ← kennt kein WPF
@@ -216,6 +233,73 @@ dass der Server später einfach "eingesteckt" wird.
 Server gibt" durch die echten Umsetzungen ersetzen (z. B. `HttpAuthBackend`, `StripePurchaseService`).
 Sonst ändert sich nichts.
 
+### 12. Spielen und Mod-Menü
+
+**Ziel:** Minecraft aus der App starten und im Spiel ein kleines Mod-Menü haben (Taste **K**),
+mit Mods wie Keystrokes, CPS-Anzeige, FPS-Anzeige und Zoom.
+
+#### Die zwei Teile
+
+```
+ ┌───────────── Bedrock Client (WPF, C#) ─────────────┐          ┌──────── Minecraft.Windows.exe ────────┐
+ │ Seite "Spielen"                                    │          │                                       │
+ │   └► GameLauncher (Core, getestet)                 │  lädt    │  BedrockClient.Mods.dll (C++)         │
+ │        ├► WindowsGameProcessHost: "minecraft:" ────┼── DLL ──►│   ├ RenderHook: zeichnet Overlay+Menü │
+ │        └► WindowsModInjector: LoadLibrary im Spiel │          │   ├ InputHook: Taste K, Maus, CPS     │
+ └────────────────────────────────────────────────────┘          │   └ Mods: Keystrokes, CPS, FPS, Zoom  │
+                                                                 └───────────────────────────────────────┘
+```
+
+1. **Die App** startet Minecraft über den Link `minecraft:` (genau wie das Startmenü), wartet auf das Spielfenster
+   und lädt dann die DLL in den Prozess. Das nennt man *DLL-Injection*: Wir lassen Minecraft per
+   `CreateRemoteThread` + `LoadLibraryW` unsere DLL laden. Läuft Minecraft schon, wird nur die DLL geladen.
+2. **Die DLL** läuft dann *innerhalb* von Minecraft. Sie leitet die DirectX-Funktion `Present`
+   ("zeige das fertige Bild an") auf eigenen Code um, zeichnet dort mit Dear ImGui das Menü und die Overlays
+   und ruft danach das Original auf.
+
+#### Warum diese Technik?
+
+| Entscheidung | Warum |
+|---|---|
+| **C++ für die DLL** | Code, der *im* Spiel läuft, muss nativ sein. C# würde eine komplette .NET-Laufzeit in Minecraft laden – groß, langsam, fehleranfällig. |
+| **Dear ImGui** fürs Menü | Verbreiteter Standard für Menüs in Spiel-Mods. Wenige Dateien, schnell, frei (MIT-Lizenz). |
+| **MinHook** zum Umleiten | Kleine, bewährte Bibliothek (BSD-Lizenz), die eine Funktion sicher auf eigenen Code umleitet. |
+| **Nur DirectX-Hooks, keine Minecraft-Interna** | DirectX ändert sich nicht mit Minecraft-Updates. Deshalb funktionieren Menü, Keystrokes, CPS, FPS und Zoom voraussichtlich auch nach Updates weiter. |
+| **DirectX 12 über D3D11On12** | Minecraft nutzt meist DirectX 12. Statt zwei Zeichenwege zu pflegen, zeichnen wir immer mit DirectX 11 und nutzen bei DX12 die offizielle Brücke von Microsoft. |
+| **Startablauf in Core** | `GameLauncher` kennt nur Schnittstellen (`IGameProcessHost`, `IModInjector`). So ist er mit Unit-Tests prüfbar – ohne Windows und ohne Minecraft. |
+| **Einstellungen in `mods.cfg`** | Einfache Textdatei unter `%AppData%\BedrockClient\`. Die DLL braucht dafür keine JSON-Bibliothek. |
+
+#### Die Mods
+
+| Mod | Was er macht | Wie |
+|---|---|---|
+| **Keystrokes** | Zeigt W/A/S/D, Leertaste und Maustasten (mit CPS) | liest den Tastenzustand, nur wenn Minecraft aktiv ist |
+| **CPS-Anzeige** | Klicks pro Sekunde links/rechts | zählt echte Mausklicks; simulierte Klicks (Autoclicker) zählen absichtlich nicht |
+| **FPS-Anzeige** | Bilder pro Sekunde | misst ImGui ohnehin |
+| **Zoom** | `C` halten, Mausrad ändert die Stärke | "Lupe": vergrößert die Bildmitte. Ein echter FOV-Zoom bräuchte Hooks in Minecraft-Interna, die bei jedem Update kaputtgehen – kommt evtl. später. |
+
+Alle HUD-Anzeigen kann man bei offenem Menü mit der Maus verschieben. Positionen und Schalter werden gespeichert.
+
+#### Was (noch) nicht geht und warum
+
+- **Buttons im Pause- und Startmenü:** Dafür muss man sich in Minecrafts eigene Menü-Oberfläche einhängen.
+  Die Stellen dafür ändern sich mit Updates. Das ist ein eigener, späterer Schritt. Bis dahin: Taste **K**.
+- **Fullbright:** Braucht ebenfalls einen Hook in Minecraft-Interna (Helligkeitswert). Später, zusammen mit FOV-Zoom.
+- **Replay-Mod:** Sehr großes Projekt (Aufnahme der Spielwelt), nicht Teil dieses Schritts.
+- **Taste K im Chat:** Die DLL weiß noch nicht, ob der Chat offen ist. Wer im Chat oft "k" tippt, stellt die
+  Menü-Taste im Menü um (z. B. auf Einfg oder Rechte Umschalt-Taste).
+
+#### Fair Play
+
+Die Mods sind rein visuell bzw. Komfort, wie bei Onix/Flarial. **Nicht** enthalten und auch nicht geplant:
+Reach, Killaura, Autoclicker, Fly/Speed, X-Ray, Paketmanipulation oder das Umgehen von Anticheats.
+Teste zuerst im Einzelspieler. Auf Servern nur, wenn Clients dort erlaubt sind – im Zweifel vorher fragen.
+
+#### Wenn etwas nicht klappt
+
+`%AppData%\BedrockClient\mods.log` – dort schreibt die DLL jeden Schritt hinein (welche DirectX-Version,
+ob das Overlay bereit ist, Fehler beim Einhängen).
+
 ---
 
 ## Ein neues Modul hinzufügen
@@ -257,8 +341,40 @@ der Seite erscheint ein Hinweis mit Link zum Konto. Vorlage: `BedrockClient.Modu
 
 ---
 
+## Mod-Menü bauen
+
+Die Mod-DLL ist C++ und wird mit **CMake** und dem **MSVC-Compiler** gebaut.
+
+1. **Visual Studio 2022 oder 2026** installieren, mit der Arbeitslast **"Desktopentwicklung mit C++"**
+   (enthält CMake und das Windows SDK).
+2. Im Ordner des Projekts eine *Developer PowerShell for VS* öffnen und:
+
+   ```powershell
+   cmake -S native -B native/build -A x64          # einmalig: lädt Dear ImGui + MinHook und richtet alles ein
+   cmake --build native/build --config Release     # baut native/build/bin/Release/BedrockClient.Mods.dll
+   dotnet build                                    # App bauen – kopiert die DLL nach ...\mods\
+   ```
+
+3. App starten → **Spielen** → **Minecraft starten**. Im Spiel **K** drücken.
+
+> Läuft Minecraft noch mit geladener DLL, ist die Datei gesperrt. Zum Neu-Bauen Minecraft vorher schließen.
+
+## Einen neuen Mod hinzufügen
+
+1. In `native/src/mods/` zwei Dateien anlegen, Vorlage: `FpsCounter.h/.cpp`.
+   Für eine Anzeige auf dem Bildschirm von `HudMod` ableiten und `DrawHud()` füllen.
+2. In `native/src/mods/ModManager.cpp` in `CreateMods()` eine Zeile ergänzen.
+3. Die `.cpp`-Datei in `native/CMakeLists.txt` bei `add_library(BedrockClientMods ...)` eintragen.
+
+Das Menü zeigt den Mod automatisch mit Schalter an; Ein/Aus und HUD-Position werden gespeichert.
+
+---
+
 ## Ideen für die nächsten Schritte
 
+- Mod-Menü-Buttons im Pause- und Startmenü von Minecraft
+- FOV-Zoom und Fullbright (brauchen Hooks in Minecraft-Interna, siehe Abschnitt 12)
+- Mods direkt in der App ein-/ausschalten (gemeinsame `mods.cfg`)
 - Mehrsprachigkeit (Deutsch/Englisch) über Ressourcen-Dateien
 - Echten Konto-Server und Zahlungsanbieter anbinden (siehe Abschnitt 11)
 - Weitere Module, z. B. Server-Favoriten mit Online-Status, Statistiken, Community-News

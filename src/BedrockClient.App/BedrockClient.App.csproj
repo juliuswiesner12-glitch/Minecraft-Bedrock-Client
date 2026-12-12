@@ -25,5 +25,18 @@
     <ProjectReference Include="..\BedrockClient.Modules.Settings\BedrockClient.Modules.Settings.csproj" />
     <ProjectReference Include="..\BedrockClient.Modules.Account\BedrockClient.Modules.Account.csproj" />
     <ProjectReference Include="..\BedrockClient.Modules.Statistics\BedrockClient.Modules.Statistics.csproj" />
+    <ProjectReference Include="..\BedrockClient.Modules.Launcher\BedrockClient.Modules.Launcher.csproj" />
+  </ItemGroup>
+
+  <!--
+    Mod-DLL (C++, Ordner "native") in den Unterordner "mods" kopieren – falls sie schon gebaut wurde.
+    Sie wird separat mit CMake gebaut (siehe README). Fehlt sie, baut die App trotzdem;
+    die Seite "Spielen" zeigt dann einen Hinweis.
+  -->
+  <PropertyGroup>
+    <ModDllPath>$(MSBuildThisFileDirectory)..\..\native\build\bin\Release\BedrockClient.Mods.dll</ModDllPath>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(ModDllPath)')">
+    <None Include="$(ModDllPath)" Link="mods\BedrockClient.Mods.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

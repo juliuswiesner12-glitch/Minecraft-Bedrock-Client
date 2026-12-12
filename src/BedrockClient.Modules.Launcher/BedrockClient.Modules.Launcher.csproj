@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Modul "Spielen": startet Minecraft Bedrock und lädt auf Wunsch das Mod-Menü.
+    Enthält die Windows-spezifischen Teile (Prozess starten, DLL laden).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>BedrockClient.Modules.Launcher</RootNamespace>
+    <!-- Nötig für [LibraryImport]: der erzeugte Code für Windows-Aufrufe nutzt Zeiger. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BedrockClient.Core\BedrockClient.Core.csproj" />
+    <ProjectReference Include="..\BedrockClient.UI\BedrockClient.UI.csproj" />
+  </ItemGroup>
+</Project>
