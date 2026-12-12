@@ -26,4 +26,7 @@ public interface INavigationService
     /// <summary>Navigiert zur Startseite des Moduls mit der angegebenen <paramref name="moduleId"/>.</summary>
     /// <exception cref="ArgumentException">Wenn kein Modul mit dieser Id existiert.</exception>
     void NavigateTo(string moduleId);
+
+    /// <summary>Ob das Modul wegen einer fehlenden Freischaltung (z. B. Premium) gesperrt ist.</summary>
+    bool IsLocked(IModule module);
 }

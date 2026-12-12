@@ -4,9 +4,16 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BedrockClient.Core.Tests.TestDoubles;
 
-internal sealed class FakeModule(string id, Type pageViewModelType, int order = 0, NavigationPlacement placement = NavigationPlacement.Top)
+internal sealed class FakeModule(
+    string id,
+    Type pageViewModelType,
+    int order = 0,
+    NavigationPlacement placement = NavigationPlacement.Top,
+    string? requiredFeature = null)
     : IModule
 {
+    public string? RequiredFeature { get; } = requiredFeature;
+
     public string Id { get; } = id;
 
     public string DisplayName => Id;
@@ -36,4 +43,12 @@ internal abstract class NavigationProbe : INavigationAware
     public void OnNavigatedTo() => NavigatedToCount++;
 
     public void OnNavigatedFrom() => NavigatedFromCount++;
+}
+
+/// <summary>Ersatz für die Hinweisseite gesperrter Module.</summary>
+internal sealed class FakeLockedPage : ILockedFeaturePage
+{
+    public IModule? LockedModule { get; private set; }
+
+    public void Show(IModule lockedModule) => LockedModule = lockedModule;
 }

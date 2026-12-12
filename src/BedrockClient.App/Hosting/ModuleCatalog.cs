@@ -1,6 +1,8 @@
 using BedrockClient.Core.Modules;
+using BedrockClient.Modules.Account;
 using BedrockClient.Modules.Dashboard;
 using BedrockClient.Modules.Settings;
+using BedrockClient.Modules.Statistics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BedrockClient.App.Hosting;
@@ -22,6 +24,8 @@ internal static class ModuleCatalog
     public static void RegisterModules(IServiceCollection services)
     {
         services.AddModule<DashboardModule>();
+        services.AddModule<StatisticsModule>(); // Premium-Beispiel
+        services.AddModule<AccountModule>();
         services.AddModule<SettingsModule>();
     }
 }
