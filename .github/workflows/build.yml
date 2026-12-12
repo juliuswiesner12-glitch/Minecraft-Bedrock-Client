@@ -23,6 +23,18 @@ jobs:
       - name: Mod-DLL bauen
         run: cmake --build native/build --config Release
 
+      # NetherNet-Brücke (Go) für die Replay Mod; die App kopiert sie beim Bauen in ihren Ordner "tools".
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/nethernet-bridge/go.mod
+          cache-dependency-path: tools/nethernet-bridge/go.sum
+
+      - name: NetherNet-Brücke testen und bauen
+        working-directory: tools/nethernet-bridge
+        run: |
+          go vet ./...
+          go build -trimpath -ldflags "-s -w -X main.version=${{ github.sha }}" -o bin/kairo-nethernet-bridge.exe .
+
       - name: Restore
         run: dotnet restore BedrockClient.sln
 

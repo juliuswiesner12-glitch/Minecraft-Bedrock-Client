@@ -50,6 +50,9 @@ namespace bc::game
     std::vector<const void*> FindString(const char* text, size_t limit);
     // ... und Stellen im Code, die per "lea reg, [rip+...]" darauf zeigen.
     std::vector<const void*> FindRipReferences(const void* target, size_t limit);
+    // ... und 8-Byte-Zeiger in den Daten von Minecraft, die genau auf "target" zeigen
+    // (z. B. Einträge in Bauplänen/vtables). Höchstens "limit" Fundstellen.
+    std::vector<const void*> FindPointers(const void* target, size_t limit);
     uintptr_t ModuleBase();
     // Für die Diagnose: Abschnitte und lesbare Bereiche von Minecraft.exe.
     std::string DescribeModule();

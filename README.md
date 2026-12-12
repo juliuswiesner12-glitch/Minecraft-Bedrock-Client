@@ -82,6 +82,8 @@ BedrockClient.sln
 │   ├── BedrockClient.Modules.Statistics/  Modul: Beispiel für ein Premium-Modul (Platzhalter)
 │   ├── BedrockClient.Modules.Account/     Modul: Anmelden, Registrieren, Profil, Pakete, Hinweis "gesperrt"
 │   ├── BedrockClient.Modules.Launcher/    Modul "Spielen": Minecraft starten, Mod-DLL laden (Windows-Teil)
+│   ├── BedrockClient.Modules.Replay/      Modul "Replays": Replay-Test 2 starten (Oberfläche)
+│   ├── BedrockClient.Replay/              Replay-Server ohne WPF: RakNet, Minecraft-Batches, Abspielen – testbar
 │   └── BedrockClient.Modules.Settings/    Modul: Einstellungen
 │
 ├── native/                            Mod-DLL in C++ (läuft IM Minecraft-Prozess)
@@ -94,7 +96,10 @@ BedrockClient.sln
 │       ├── hooks/InputHook.cpp        Taste K, Maus fürs Menü, Klick-Zähler für CPS
 │       ├── mods/                      Mod-Basisklasse, ModManager und die einzelnen Mods
 │       ├── render/                    Spielbild kopieren und mit Effekten zeichnen (Lupe, Aufhellung, Farbfilter)
+│       ├── replay/                    Replay Mod (im Aufbau): zurzeit Replay-Test 1, die Paket-Diagnose
 │       └── ui/                        Mod-Menü mit Seitenleiste, Bedienelemente, Design, Sprache (Lang.h)
+│
+├── tools/nethernet-bridge/            Kleines Go-Programm: übersetzt NetherNet (Minecraft ab 1.26.60) ↔ RakNet
 │
 ├── assets/brand/                      Kairo-Logo als SVG/PNG und Skript, das daraus das App-Icon erzeugt
 ├── website/                           Entwurf der Website (statisch, siehe website/README.md)
@@ -369,9 +374,100 @@ Options::getGamma=48 83 EC 28 48 8B 01 48 8D 54 24 30 41 B8 36 00 00 00
   Minecraft-Interna nicht wissen, welches Menü offen ist. Genauer ginge es nur mit weiteren Hooks.
 - **Minecrafts eigenes Fadenkreuz ausblenden:** bräuchte Hooks; ein Ressourcenpaket kann es ausblenden.
 - **Koordinaten, Rüstungs-/Pfeilanzeige, Ping:** brauchen Daten aus dem Spiel bzw. Netzwerk, also Hooks.
-- **Replay-Mod:** Sehr großes Projekt (Aufnahme der Spielwelt), nicht Teil dieses Schritts.
+- **Replay-Mod:** Im Aufbau, siehe [Replay Mod](#replay-mod-im-aufbau).
 - **Taste K im Chat:** Die DLL weiß noch nicht, ob der Chat offen ist. Wer im Chat oft "k" tippt, stellt die
   Menü-Taste im Menü um (z. B. auf Einfg oder Rechte Umschalt-Taste).
+
+#### Replay Mod (im Aufbau)
+
+Ziel: Sessions in Welten und auf Servern aufnehmen und später mit freier Kamera, Pause und anderen
+Perspektiven ansehen, mit MP4-Export. Die Replay Mod nimmt die **Netzwerkpakete** auf, die Minecraft
+empfängt, und spielt sie später über einen eigenen kleinen Replay-Server auf dem PC wieder ab.
+Den vollständigen Plan mit Risiken gibt es als eigenes Dokument im Projekt.
+
+**Replay-Test 1: Paket-Diagnose** (Menü → *Replays*). Prüft, ob die Grundlage trägt:
+
+- `game/Packets.cpp` findet in Minecraft die Funktion, die Pakete erzeugt (`MinecraftPackets::createPacket`,
+  Signatur), hängt sich an die Stelle, an der jedes empfangene Paket weitergereicht wird (ein Hook pro
+  Paketart), und wandelt Pakete mit Minecrafts eigener Funktion (`Packet::write`) in Bytes um.
+  Den dafür nötigen `BinaryStream` findet es über einen Fehlertext im Spiel, mit Selbsttest.
+- `replay/PacketDiagnostics.cpp` zählt alle Pakete nach Art und Empfänger und schreibt nach
+  `%AppData%\BedrockClient\replay-test\`: `packets.txt` (Zusammenfassung) und `packets-raw.bin`
+  (die ersten 15 Minuten bzw. 300 MB als Rohdaten zum Auswerten).
+- Die Hooks **lesen nur**: Jedes Paket geht unverändert an Minecraft weiter. Passt der Aufbau nicht zur
+  Minecraft-Version, werden keine Hooks gesetzt und das Menü nennt den Grund.
+
+**Replay-Test 2: Mini-Replay-Server** (Kairo Client → Seite *Replays*). Spielt eine `packets-raw.bin` aus
+Test 1 an Minecraft ab. Ablauf:
+
+1. Der Kairo Client startet einen kleinen Server auf `127.0.0.1` (Port 19140, sonst ein freier). Er ist
+   nur vom eigenen PC aus erreichbar.
+2. Er öffnet `minecraft://connect/?serverUrl=127.0.0.1&serverPort=…`; Minecraft verbindet sich
+   (oder man fügt den Server im Spiel von Hand hinzu: `127.0.0.1`, Port wie angezeigt).
+3. Der Server spielt die Pakete ab, die das Spiel damals **empfangen** hat, mit den Zeitabständen der Aufnahme.
+
+Aufbau (`src/BedrockClient.Replay`, ohne WPF, mit Unit-Tests in `tests/BedrockClient.Replay.Tests`):
+
+- `Protocol/RakNet/`: das Netzwerkprotokoll unter Minecraft (UDP). Verbindungsaufbau, Bestätigungen (ACK/NACK),
+  Nachsenden verlorener Datagramme, Teilen großer Nachrichten, Reihenfolge. Senderate über ein Fenster,
+  damit die vielen Megabyte Chunks am Anfang das Spiel nicht überfluten.
+- `Protocol/Bedrock/GameBatch.cs`: Minecraft-"Batches" (`0xFE`, Kompression "Flate"). Keine Verschlüsselung:
+  Der Server schickt nie `ServerToClientHandshake`, die Verbindung bleibt deshalb unverschlüsselt.
+- `Capture/RawCapture.cs`: liest `packets-raw.bin` und erkennt, welcher Empfänger das Spiel ist.
+- `Playback/ReplayScript.cs`: das "Drehbuch". Aus den Paketen, die das Spiel damals **gesendet** hat, liest es ab,
+  worauf der Server gewartet hat (RequestNetworkSettings, Login, ResourcePackClientResponse,
+  RequestChunkRadius). Beim Abspielen gilt dieselbe Reihenfolge. Pakete, die die Wiedergabe stören würden
+  (Verschlüsselung, Disconnect, Transfer), werden ausgelassen.
+- `Playback/ReplaySession.cs`: sendet zur richtigen Zeit und protokolliert, was das Spiel schickt –
+  inklusive Warnungen, wenn es ein Paket nicht lesen kann (`PacketViolationWarning`).
+- Protokoll: `%AppData%\BedrockClient\replay-test\replay-server.log`.
+
+**Warum eine NetherNet-Brücke?** Seit 1.26.60 verbindet sich Minecraft für Windows mit eigenen Servern nicht
+mehr über RakNet (UDP), sondern über **NetherNet**: Es fragt zuerst per HTTP (`GET /v1/join`, dann
+`POST /v1/join/…` mit einem WebRTC-Angebot) auf demselben Port an und schickt die Spieldaten danach über
+WebRTC-Datenkanäle. Ein reiner RakNet-Server bekommt vom Spiel gar nichts (Fehler "Terracotta").
+
+Deshalb startet der Kairo Client zusammen mit dem Server `tools/kairo-nethernet-bridge.exe`
+(Quelltext in `tools/nethernet-bridge`, Go, nutzt die MIT-Bibliotheken go-nethernet von df-mc und pion/webrtc):
+
+- Sie wartet auf `127.0.0.1:<Port>` (TCP/HTTP) auf Minecraft und baut die WebRTC-Verbindung auf.
+- Für jedes verbundene Spiel öffnet sie eine RakNet-Verbindung zum Replay-Server (`127.0.0.1:<Port>`, UDP)
+  und reicht die Batches durch. NetherNet-Batches haben kein `0xFE` am Anfang: Die Brücke ergänzt es
+  bzw. entfernt es.
+- Ihr Schlüssel (`replay-test\nethernet-identity.pem`) bleibt gleich, damit Minecraft dem Server nach
+  dem ersten Mal weiter vertraut.
+- Ihre Meldungen stehen mit `[NetherNet]` im Protokoll des Replay-Servers.
+- Bauen: Go installieren, dann in `tools/nethernet-bridge`
+  `GOOS=windows GOARCH=amd64 go build -trimpath -o bin/kairo-nethernet-bridge.exe .`
+  Die App kopiert die Datei beim Bauen nach `tools/`. Die GitHub-Action macht das automatisch.
+
+Beim ersten Start fragt Windows evtl., ob die Brücke ins Netzwerk darf: **Zulassen** wählen
+(Abbrechen kann eine Sperr-Regel anlegen). Minecraft fragt evtl., ob man dem Server vertraut: bestätigen.
+
+Geprüft wurde der Server zusätzlich mit dem quelloffenen Minecraft-Client von gophertunnel (Protokoll 2259 =
+1.26.70): Er verbindet sich, meldet sich an und liest alle Pakete einer echten Einzelspieler-Aufnahme ohne Fehler –
+direkt über RakNet und auch über NetherNet durch die Brücke.
+
+**Replay-Schritt 3: Zuschauer-Modus.** Beim Abspielen ist man nicht mehr der aufgenommene Spieler, sondern
+ein unsichtbarer Zuschauer, der frei herumfliegt. Der aufgenommene Spieler läuft als eigene Figur (mit Skin)
+durch die Welt. Das macht `Playback/SpectatorConversion.cs`, bevor die Wiedergabe beginnt:
+
+- `StartGame`: Der Zuschauer bekommt neue Nummern und den Spielmodus "Zuschauer". Die alten Nummern gehören
+  ab dann der Figur. Pakete an diese Nummern (Rüstung, Gegenstand in der Hand, Schleichen ...) treffen
+  damit automatisch die Figur.
+- Spielerliste: Der Eintrag des aufgenommenen Spielers bekommt eine neue UUID, weil Zuschauer und Figur
+  dasselbe Konto sind. Über diese UUID findet das Spiel den Skin.
+- Nach `PlayStatus` "PlayerSpawn": `AddPlayer` lässt die Figur erscheinen.
+- Was das Spiel damals **gesendet** hat, wird zu Paketen an das Spiel: `PlayerAuthInput` wird zu
+  `MovePlayer`; `Animate` (Arm schwingen) und `MobEquipment` gehen unverändert durch.
+- Pakete nur für den eigenen Spieler fallen weg: Lebenspunkte, Spielmodus, Fähigkeiten, Bewegungskorrekturen.
+
+Damit das auch auf Servern geht, liest die Mod seit diesem Schritt mit, was das Spiel **sendet**
+(`kObservedSentIds` in `native/src/game/Packets.h`): Bewegung, Arm schwingen, Gegenstand in der Hand, Bauen und
+Interagieren. Dafür hängt sie sich in `writeWithSerializationMode` (Bauplan-Eintrag 5) dieser Paketarten ein: Darüber
+wandelt Minecraft gesendete Pakete um, und die Mod wandelt sie in dem Moment selbst um (wie empfangene Pakete). Diese Pakete stehen mit Empfänger `0x80` in `packets-raw.bin`. `Login` wird nie gespeichert,
+außer den ersten 4 Bytes (Protokollnummer), denn es enthält die Zugangsdaten des Kontos. Die Reihenfolge der
+Anmeldung leitet der Replay-Server bei Server-Aufnahmen deshalb selbst ab.
 
 #### Fair Play
 

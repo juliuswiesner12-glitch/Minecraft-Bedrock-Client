@@ -73,6 +73,7 @@ add_library(BedrockClientMods SHARED
     src/game/GameHooks.cpp
     src/game/GameVersion.cpp
     src/game/OptionDiscovery.cpp
+    src/game/Packets.cpp
     src/game/Signatures.cpp
     src/hooks/RenderHook.cpp
     src/hooks/InputBlock.cpp
@@ -90,9 +91,10 @@ add_library(BedrockClientMods SHARED
     src/mods/SessionTimer.cpp
     src/mods/Zoom.cpp
     src/render/GameImage.cpp
+    src/replay/PacketDiagnostics.cpp
     src/ui/DiscoveryPanel.cpp
     src/ui/Lang.cpp
-
+    src/ui/ReplayPage.cpp
     src/ui/ModMenu.cpp
     src/ui/Style.cpp
     src/ui/Widgets.cpp)
