@@ -2,6 +2,7 @@
 
 #include "core/Log.h"
 #include "core/State.h"
+#include "hooks/InputBlock.h"
 
 #include <MinHook.h>
 #include <imgui_impl_win32.h>
@@ -66,6 +67,9 @@ namespace bc::input
             case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK:
             case WM_XBUTTONDOWN: case WM_XBUTTONDBLCLK:
             case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
+            // Zeiger-Nachrichten (falls Minecraft die Maus so liest). "Losgelassen" bleibt erlaubt.
+            case WM_POINTERDOWN: case WM_POINTERUPDATE:
+            case WM_POINTERWHEEL: case WM_POINTERHWHEEL:
                 return true;
             default:
                 return false;
@@ -233,6 +237,7 @@ namespace bc::input
         BOOL WINAPI HookedSetCursorPos(int x, int y)
         {
             g_lastGameCenterCursor = NowMs();
+            NoteGameCursorPosition(x, y);
             if (State().menuOpen)
                 return TRUE;
             return g_originalSetCursorPos(x, y);
@@ -252,6 +257,9 @@ namespace bc::input
         g_self = self;
 
         std::thread(MouseHookThread).detach();
+
+        // Bei offenem Menü: Raw Input, Mauszeiger und Tastenabfragen fürs Spiel sperren.
+        InstallInputBlock(self);
 
         // Adresse direkt aus user32.dll holen, damit wir die echte Funktion erwischen,
         // die auch Minecraft aufruft.
