@@ -66,32 +66,21 @@ namespace bc::mods
     void Fullbright::OnDisabledFrame()
     {
         g_override = false;
-        render::SetBrightnessBoost(0.0f);
-        m_hasImage = false;
     }
 
-    void Fullbright::OnFrameStart(const render::FrameContext& frame)
+    void Fullbright::OnFrameStart(const render::FrameContext&)
     {
-        m_hasImage = false;
-
         if (UsesGameGamma())
         {
             // 1.0 = normaler Höchstwert im Spiel. Bis 25 wie bei anderen Clients.
             g_gamma = 1.0f + m_strength * 24.0f;
             g_override = true;
-            render::SetBrightnessBoost(0.0f);
             return;
         }
 
+        // Ersatzweg: Das Spielbild wird zentral aufgehellt (render/GameImage).
         g_override = false;
-        render::SetBrightnessBoost(m_strength);
-        m_hasImage = m_copy.Capture(frame);
-    }
-
-    void Fullbright::OnRender()
-    {
-        if (m_hasImage)
-            render::DrawGameImage(m_copy.Texture(), ImVec2(1.0f, 1.0f));
+        render::Effects().brightness = m_strength;
     }
 
     void Fullbright::OnSettings()

@@ -27,7 +27,6 @@ namespace bc::mods
         void InstallHooks() override;
         void OnFrameStart(const render::FrameContext& frame) override;
         void OnDisabledFrame() override;
-        void OnRender() override;
         void OnSettings() override;
         void Load(const Config& config) override;
         void Save(Config& config) const override;
@@ -39,8 +38,5 @@ namespace bc::mods
 
         float m_strength = 0.8f; // 0.1 – 1.0
         int m_mode = Automatic;
-
-        render::FrameCopy m_copy;
-        bool m_hasImage = false;
     };
 }

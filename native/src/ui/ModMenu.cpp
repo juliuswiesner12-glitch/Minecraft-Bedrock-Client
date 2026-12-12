@@ -148,8 +148,13 @@ namespace bc::ui
             if (ImGui::GetCursorPosY() == before)
                 ImGui::TextDisabled("Für diesen Mod gibt es keine weiteren Einstellungen.");
 
-            if (mod.GetCategory() == mods::Category::Hud)
+            if (auto* hud = dynamic_cast<mods::HudMod*>(&mod))
             {
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+                ImGui::TextDisabled("AUSSEHEN");
+                hud->DrawStyleSettings();
                 ImGui::Spacing();
                 ImGui::TextDisabled("Tipp: Solange das Menü offen ist, kannst du die Anzeige mit der Maus verschieben.");
             }

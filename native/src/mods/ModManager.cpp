@@ -4,6 +4,10 @@
 #include "core/Paths.h"
 #include "core/State.h"
 #include "game/GameHooks.h"
+#include "render/GameImage.h"
+#include "ui/Widgets.h"
+
+#include <algorithm>
 #include "mods/CpsCounter.h"
 #include "mods/FpsCounter.h"
 #include "mods/Fullbright.h"
@@ -59,6 +63,8 @@ namespace bc::mods
 
     void ModManager::OnFrameStart(const render::FrameContext& frame)
     {
+        // Bildeffekte (Fullbright-Ersatzweg, Farbfilter) setzen die Mods jedes Bild neu.
+        render::ResetScreenEffects();
         for (auto& mod : m_mods)
         {
             if (mod->enabled)
@@ -66,10 +72,12 @@ namespace bc::mods
             else
                 mod->OnDisabledFrame();
         }
+        render::PrepareScreenEffects(frame);
     }
 
     void ModManager::OnRender()
     {
+        render::DrawScreenEffects(); // ganz unten, unter allen Overlays
         for (auto& mod : m_mods)
             if (mod->enabled)
                 mod->OnRender();
@@ -95,6 +103,10 @@ namespace bc::mods
         m_position.x = config.GetFloat(Key("x"), m_position.x);
         m_position.y = config.GetFloat(Key("y"), m_position.y);
         m_positionChanged = true;
+        m_scale = std::clamp(config.GetFloat(Key("scale"), 1.0f), 0.5f, 2.5f);
+        m_textColor = static_cast<unsigned>(config.GetInt(Key("textColor"), static_cast<int>(0xFFFFFFFF)));
+        m_background = config.GetBool(Key("background"), false);
+        m_backgroundAlpha = std::clamp(config.GetFloat(Key("backgroundAlpha"), 0.35f), 0.0f, 1.0f);
     }
 
     void HudMod::Save(Config& config) const
@@ -102,6 +114,19 @@ namespace bc::mods
         Mod::Save(config);
         config.SetFloat(Key("x"), m_position.x);
         config.SetFloat(Key("y"), m_position.y);
+        config.SetFloat(Key("scale"), m_scale);
+        config.SetInt(Key("textColor"), static_cast<int>(m_textColor));
+        config.SetBool(Key("background"), m_background);
+        config.SetFloat(Key("backgroundAlpha"), m_backgroundAlpha);
+    }
+
+    void HudMod::DrawStyleSettings()
+    {
+        ImGui::SliderFloat("Größe", &m_scale, 0.5f, 2.5f, "%.1fx");
+        ui::ColorEdit("Textfarbe", &m_textColor);
+        ui::ToggleRow("Hintergrund", &m_background);
+        if (m_background)
+            ImGui::SliderFloat("Deckkraft", &m_backgroundAlpha, 0.05f, 1.0f, "%.2f");
     }
 
     void HudMod::OnRender()
@@ -120,12 +145,21 @@ namespace bc::mods
         if (!menuOpen)
             flags |= ImGuiWindowFlags_NoInputs; // im Spiel: nicht anklickbar
 
-        ImGui::SetNextWindowBgAlpha(menuOpen ? 0.6f : 0.0f);
+        const float background = m_background ? m_backgroundAlpha : 0.0f;
+        ImGui::SetNextWindowBgAlpha(menuOpen ? std::max(0.6f, background) : background);
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::ToImColor(m_textColor));
+        if (!menuOpen)
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
         if (ImGui::Begin(("##hud_" + Id()).c_str(), nullptr, flags))
         {
+            ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * m_scale);
             DrawHud();
+            ImGui::PopFont();
             m_position = ImGui::GetWindowPos();
         }
         ImGui::End();
+        if (!menuOpen)
+            ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
     }
 }

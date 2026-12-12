@@ -44,11 +44,33 @@ namespace bc::render
 
     // Zeichnet eine Spielbild-Kopie deckend über den ganzen Bildschirm, unter allen
     // Overlays und dem Menü. uvMax: welcher Teil der Textur (1,1 = alles).
-    // Ist eine Aufhellung gesetzt (SetBrightnessBoost), wird das Bild dabei aufgehellt.
+    // Die aktuellen Bildeffekte (siehe unten) werden dabei angewendet.
     void DrawGameImage(ImTextureID texture, ImVec2 uvMax);
 
-    // Aufhellung für DrawGameImage: 0 = aus, 1 = sehr hell. Wird jedes Bild auf 0
-    // zurückgesetzt; Fullbright setzt sie neu, solange es aktiv ist.
-    void SetBrightnessBoost(float boost);
-    float BrightnessBoost();
+    // ----------------------------------------------------------------------
+    // Bildeffekte für das ganze Spielbild (Fullbright-Ersatzweg, Farbfilter).
+    //
+    // Mods setzen nur Werte (jedes Bild neu, sonst gilt "neutral"). Ist am Ende
+    // irgendein Effekt aktiv, kopiert PrepareScreenEffects das Spielbild EINMAL und
+    // DrawScreenEffects zeichnet es verändert. Alle Spielbild-Zeichnungen (auch die
+    // Zoom-Lupe) benutzen dieselben Werte.
+    // ----------------------------------------------------------------------
+    struct ScreenEffects
+    {
+        float brightness = 0.0f; // 0 = aus, 1 = sehr hell (dunkle Stellen stark angehoben)
+        float saturation = 1.0f; // 0 = schwarzweiß, 1 = normal, 2 = sehr bunt
+        float contrast = 1.0f;   // 0.5 – 1.5, 1 = normal
+
+        bool IsNeutral() const;
+    };
+
+    // Zugriff für Mods (nur im Zeichen-Thread).
+    ScreenEffects& Effects();
+
+    // Vom ModManager: vor den Mods zurücksetzen ...
+    void ResetScreenEffects();
+    // ... nach OnFrameStart aller Mods: Bild kopieren, falls nötig ...
+    void PrepareScreenEffects(const FrameContext& frame);
+    // ... und vor OnRender aller Mods: verändertes Bild zeichnen.
+    void DrawScreenEffects();
 }

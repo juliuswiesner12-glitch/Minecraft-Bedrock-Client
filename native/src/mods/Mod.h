@@ -89,12 +89,23 @@ namespace bc::mods
         void Save(Config& config) const override;
         void OnRender() final;
 
+        // Abschnitt "Aussehen" im Mod-Menü (Größe, Textfarbe, Hintergrund) – für alle HUD-Mods gleich.
+        void DrawStyleSettings();
+
     protected:
         // Inhalt des Fensters zeichnen.
         virtual void DrawHud() = 0;
 
+        // Größe (1.0 = normal). Mods, die selbst zeichnen (z. B. Keystrokes), multiplizieren damit.
+        float Scale() const { return m_scale; }
+
     private:
         ImVec2 m_position;
         bool m_positionChanged = true;
+
+        float m_scale = 1.0f;
+        unsigned m_textColor = 0xFFFFFFFF;  // 0xRRGGBBAA
+        bool m_background = false;          // dunkler Kasten hinter der Anzeige
+        float m_backgroundAlpha = 0.35f;
     };
 }

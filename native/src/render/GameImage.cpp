@@ -6,6 +6,7 @@
 #include <imgui_impl_dx11.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -13,7 +14,9 @@ namespace bc::render
 {
     namespace
     {
-        float g_boost = 0.0f;
+        ScreenEffects g_effects;
+        FrameCopy g_effectsCopy;
+        bool g_effectsReady = false;
 
         // Manche Bildformate sind "typlos" und lassen sich so nicht direkt lesen.
         DXGI_FORMAT ReadableFormat(DXGI_FORMAT format)
@@ -35,8 +38,10 @@ namespace bc::render
         // tauschen wir ihn kurz gegen unseren aus (über einen "Draw-Callback"):
         //   - Alpha immer 1: Das Spielbild hat oft Alpha 0 und wäre sonst unsichtbar.
         //   - Aufhellung: Gamma-Kurve, hebt dunkle Bereiche stark an, Weiß bleibt Weiß.
-        // Die Stärke übergeben wir in der Vertex-Farbe (Rotanteil), so brauchen wir
-        // keinen eigenen Konstantenpuffer.
+        //   - Sättigung und Kontrast (Farbfilter).
+        // Die Werte übergeben wir in der Vertex-Farbe (Rot = Aufhellung,
+        // Grün = Sättigung / 2, Blau = Kontrast - 0.5), so brauchen wir keinen
+        // eigenen Konstantenpuffer. Neutral: (0, 0.5, 0.5).
         // -------------------------------------------------------------------
         constexpr const char* kPixelShader = R"(
 struct PS_INPUT { float4 pos : SV_POSITION; float4 col : COLOR0; float2 uv : TEXCOORD0; };
@@ -46,7 +51,11 @@ float4 main(PS_INPUT input) : SV_Target
 {
     float3 color = saturate(texture0.Sample(sampler0, input.uv).rgb);
     float exponent = 1.0 / (1.0 + input.col.r * 4.0);
-    return float4(pow(color, exponent), 1.0);
+    color = pow(color, exponent);
+    float gray = dot(color, float3(0.299, 0.587, 0.114));
+    color = lerp(float3(gray, gray, gray), color, input.col.g * 2.0);
+    color = (color - 0.5) * (input.col.b + 0.5) + 0.5;
+    return float4(saturate(color), 1.0);
 }
 )";
 
@@ -185,15 +194,35 @@ float4 main(PS_INPUT input) : SV_Target
     {
         ImDrawList* draw = ImGui::GetBackgroundDrawList();
         const ImVec2 size = ImGui::GetIO().DisplaySize;
+
+        auto toByte = [](float value) { return static_cast<int>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f); };
         // Ohne eigenen Shader färbt ImGui das Bild mit der Vertex-Farbe ein: dann Weiß.
-        const auto red = g_shaderFailed ? 255 : static_cast<int>(std::clamp(g_boost, 0.0f, 1.0f) * 255.0f + 0.5f);
+        const ImU32 params = g_shaderFailed ? IM_COL32_WHITE
+                                            : IM_COL32(toByte(g_effects.brightness), toByte(g_effects.saturation * 0.5f),
+                                                       toByte(g_effects.contrast - 0.5f), 255);
 
         draw->AddCallback(&UseGameImageShader, nullptr);
-        draw->AddImage(ImTextureRef(texture), ImVec2(0, 0), size, ImVec2(0, 0), uvMax, IM_COL32(red, 255, 255, 255));
+        draw->AddImage(ImTextureRef(texture), ImVec2(0, 0), size, ImVec2(0, 0), uvMax, params);
         draw->AddCallback(ImGui::GetPlatformIO().DrawCallback_ResetRenderState, nullptr);
     }
 
-    void SetBrightnessBoost(float boost) { g_boost = boost; }
+    bool ScreenEffects::IsNeutral() const
+    {
+        return brightness < 0.005f && std::abs(saturation - 1.0f) < 0.01f && std::abs(contrast - 1.0f) < 0.01f;
+    }
 
-    float BrightnessBoost() { return g_shaderFailed ? 0.0f : g_boost; }
+    ScreenEffects& Effects() { return g_effects; }
+
+    void ResetScreenEffects() { g_effects = ScreenEffects{}; }
+
+    void PrepareScreenEffects(const FrameContext& frame)
+    {
+        g_effectsReady = !g_shaderFailed && !g_effects.IsNeutral() && g_effectsCopy.Capture(frame);
+    }
+
+    void DrawScreenEffects()
+    {
+        if (g_effectsReady)
+            DrawGameImage(g_effectsCopy.Texture(), ImVec2(1.0f, 1.0f));
+    }
 }
