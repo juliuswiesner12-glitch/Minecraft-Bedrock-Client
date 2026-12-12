@@ -1,0 +1,167 @@
+<UserControl x:Class="BedrockClient.Modules.Settings.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:BedrockClient.Modules.Settings.ViewModels"
+             xmlns:conv="clr-namespace:BedrockClient.UI.Converters;assembly=BedrockClient.UI"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
+             d:DesignWidth="900" d:DesignHeight="900">
+
+    <UserControl.Resources>
+        <conv:HexToBrushConverter x:Key="HexToBrush" />
+        <conv:NullToVisibilityConverter x:Key="NullToVisibility" />
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="40,32,40,40" MaxWidth="900" HorizontalAlignment="Left">
+
+            <TextBlock Text="Einstellungen" Style="{DynamicResource PageTitleText}" />
+            <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}"
+                       Text="Änderungen werden sofort übernommen und automatisch gespeichert." />
+
+            <!-- ================= Darstellung ================= -->
+            <TextBlock Margin="0,28,0,12" Text="Darstellung" Style="{DynamicResource SectionTitleText}" />
+            <Border Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Farbschema" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,12" Text="Grundfarben der gesamten Oberfläche." Style="{DynamicResource CaptionText}" />
+
+                    <ListBox Style="{DynamicResource ChoiceListBoxStyle}"
+                             ItemsSource="{Binding ThemeOptions}"
+                             SelectedItem="{Binding SelectedTheme}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ThemeOption}">
+                                <StackPanel Width="170" Margin="10">
+                                    <!-- Mini-Vorschau der Palette -->
+                                    <Border Height="64" CornerRadius="6"
+                                            Background="{Binding PreviewBackground, Converter={StaticResource HexToBrush}}">
+                                        <Grid Margin="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="22" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border CornerRadius="3" Background="{Binding PreviewSurface, Converter={StaticResource HexToBrush}}" />
+                                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                                <Border Height="10" CornerRadius="3" Background="{Binding PreviewSurface, Converter={StaticResource HexToBrush}}" />
+                                                <Border Height="10" Width="50" Margin="0,6,0,0" CornerRadius="3" HorizontalAlignment="Left"
+                                                        Background="{DynamicResource AccentBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock Margin="0,10,0,0" Text="{Binding DisplayName}" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Description}" Style="{DynamicResource CaptionText}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Separator Margin="0,10,0,18" Background="{DynamicResource BorderLineBrush}" />
+
+                    <TextBlock Text="Akzentfarbe" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,12" Text="Hebt aktive Elemente, Schalter und Buttons hervor." Style="{DynamicResource CaptionText}" />
+
+                    <ListBox Style="{DynamicResource ChoiceListBoxStyle}"
+                             ItemsSource="{Binding AccentPresets}"
+                             SelectedItem="{Binding SelectedAccentPreset}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Width="32" Height="32" Margin="4" CornerRadius="5"
+                                        ToolTip="{Binding}"
+                                        Background="{Binding Converter={StaticResource HexToBrush}}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                        <Border Width="34" Height="34" CornerRadius="6" Margin="0,0,10,0"
+                                BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                                Background="{Binding CurrentAccentColor, Converter={StaticResource HexToBrush}}" />
+                        <TextBox Width="140" VerticalContentAlignment="Center"
+                                 Text="{Binding CustomAccentInput, UpdateSourceTrigger=PropertyChanged}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding ApplyCustomAccentCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Margin="10,0,0,0" Content="Eigene Farbe übernehmen"
+                                Style="{DynamicResource SecondaryButton}"
+                                Command="{Binding ApplyCustomAccentCommand}" />
+                    </StackPanel>
+                    <TextBlock Margin="0,8,0,0" Text="{Binding CustomAccentError}"
+                               Foreground="{DynamicResource DangerBrush}" Style="{DynamicResource CaptionText}"
+                               Visibility="{Binding CustomAccentError, Converter={StaticResource NullToVisibility}}" />
+
+                    <Separator Margin="0,18" Background="{DynamicResource BorderLineBrush}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Kompakte Sidebar" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,2,0,0" Text="Zeigt in der Navigation nur Icons an." Style="{DynamicResource CaptionText}" />
+                        </StackPanel>
+                        <CheckBox Grid.Column="1" VerticalAlignment="Center"
+                                  Style="{DynamicResource ToggleSwitchStyle}"
+                                  IsChecked="{Binding CompactSidebar}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ================= Start ================= -->
+            <TextBlock Margin="0,28,0,12" Text="Start" Style="{DynamicResource SectionTitleText}" />
+            <Border Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Startseite" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,12" Text="Diese Seite wird beim Öffnen der App angezeigt." Style="{DynamicResource CaptionText}" />
+                    <ListBox Style="{DynamicResource ChoiceListBoxStyle}"
+                             ItemsSource="{Binding StartPageOptions}"
+                             SelectedItem="{Binding SelectedStartPage}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:StartPageOption}">
+                                <StackPanel Orientation="Horizontal" Margin="14,8">
+                                    <TextBlock Text="{Binding IconGlyph}" Style="{DynamicResource IconText}" />
+                                    <TextBlock Margin="10,0,0,0" Text="{Binding DisplayName}" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Separator Margin="0,8,0,18" Background="{DynamicResource BorderLineBrush}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Minimiert starten" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,2,0,0" Text="Das Fenster öffnet sich beim nächsten Start in der Taskleiste." Style="{DynamicResource CaptionText}" />
+                        </StackPanel>
+                        <CheckBox Grid.Column="1" VerticalAlignment="Center"
+                                  Style="{DynamicResource ToggleSwitchStyle}"
+                                  IsChecked="{Binding StartMinimized}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ================= Daten ================= -->
+            <TextBlock Margin="0,28,0,12" Text="Daten" Style="{DynamicResource SectionTitleText}" />
+            <Border Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Speicherort" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,10" Style="{DynamicResource CaptionText}"
+                               Text="Die App speichert nur ihre eigenen Einstellungen. Minecraft-Dateien werden nicht verändert." />
+                    <TextBox Text="{Binding SettingsFilePath, Mode=OneWay}" IsReadOnly="True" />
+
+                    <Button Margin="0,18,0,0" HorizontalAlignment="Left"
+                            Content="Auf Standard zurücksetzen"
+                            Style="{DynamicResource SecondaryButton}"
+                            Command="{Binding ResetToDefaultsCommand}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

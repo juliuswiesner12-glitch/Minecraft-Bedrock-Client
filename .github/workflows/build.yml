@@ -1,0 +1,26 @@
+name: Build & Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    # WPF braucht Windows zum Ausführen; gebaut und getestet wird daher auf einem Windows-Runner.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore BedrockClient.sln
+
+      - name: Build
+        run: dotnet build BedrockClient.sln --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test BedrockClient.sln --configuration Release --no-build --verbosity normal

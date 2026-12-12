@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    App: der Startpunkt. Baut den DI-Container, lädt die Module und zeigt das Hauptfenster.
+    Dieses Projekt ist das einzige, das ALLE anderen kennt ("Composition Root").
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>BedrockClient.App</RootNamespace>
+    <AssemblyName>BedrockClient</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BedrockClient.Core\BedrockClient.Core.csproj" />
+    <ProjectReference Include="..\BedrockClient.UI\BedrockClient.UI.csproj" />
+    <ProjectReference Include="..\BedrockClient.Modules.Dashboard\BedrockClient.Modules.Dashboard.csproj" />
+    <ProjectReference Include="..\BedrockClient.Modules.Settings\BedrockClient.Modules.Settings.csproj" />
+  </ItemGroup>
+</Project>
