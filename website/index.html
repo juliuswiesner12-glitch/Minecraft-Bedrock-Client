@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Der Name steht an EINER Stelle: script.js → BRAND. Hier nur Fallback für Suchmaschinen/ohne JS. -->
+  <title>Kairo Client – PvP-Client für Bedrock</title>
+  <meta name="description" content="Ein schneller, fairer PvP-Client für die Bedrock Edition: Keystrokes, CPS, FPS, Zoom und mehr. Nur visuelle Mods, keine Cheats.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- ===================== Navigation ===================== -->
+  <header class="nav">
+    <div class="container nav__inner">
+      <a href="#top" class="brand">
+        <span class="brand__logo" aria-hidden="true"></span>
+        <span data-brand>Kairo</span>
+      </a>
+      <nav class="nav__links" aria-label="Hauptnavigation">
+        <a href="#features">Features</a>
+        <a href="#mods">Mods</a>
+        <a href="#premium">Premium</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a href="#download" class="btn btn--primary btn--sm">Download</a>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- ===================== Hero ===================== -->
+    <section class="hero">
+      <div class="container hero__grid">
+        <div>
+          <span class="pill">Beta in Entwicklung · Windows 10/11</span>
+          <h1>Dein PvP-Client für <span class="accent">Bedrock</span>.</h1>
+          <p class="lead">
+            <span data-brand>Kairo</span> bringt Keystrokes, CPS-Anzeige, FPS-Zähler, Zoom und mehr direkt ins Spiel,
+            mit einem modernen Mod-Menü und einer Desktop-App für Einstellungen, Themes und dein Konto.
+            Nur visuelle Mods. Keine Cheats.
+          </p>
+          <div class="hero__cta">
+            <a href="#download" class="btn btn--primary">Für Windows herunterladen</a>
+            <a href="#mods" class="btn btn--ghost">Alle Mods ansehen</a>
+          </div>
+          <ul class="hero__facts">
+            <li><strong>100 %</strong> kostenlos nutzbar</li>
+            <li><strong>0</strong> Spielvorteile</li>
+            <li><strong>1 Klick</strong> Start aus der App</li>
+          </ul>
+        </div>
+
+        <!-- Nachbau der Desktop-App in CSS, bis echte Screenshots da sind -->
+        <div class="mock" aria-hidden="true">
+          <div class="mock__titlebar"><span></span><span></span><span></span></div>
+          <div class="mock__body">
+            <aside class="mock__sidebar">
+              <div class="mock__logo"></div>
+              <div class="mock__nav is-active">Dashboard</div>
+              <div class="mock__nav">Spielen</div>
+              <div class="mock__nav">Mods</div>
+              <div class="mock__nav">Konto</div>
+              <div class="mock__nav">Einstellungen</div>
+            </aside>
+            <div class="mock__content">
+              <div class="mock__h">Willkommen zurück</div>
+              <div class="mock__cards">
+                <div class="mock__card"><small>FPS</small><b>144</b></div>
+                <div class="mock__card"><small>CPS</small><b>11 | 4</b></div>
+                <div class="mock__card"><small>Mods aktiv</small><b>6</b></div>
+              </div>
+              <div class="mock__play">▶ Minecraft starten</div>
+              <div class="mock__keys">
+                <span></span><span class="on">W</span><span></span>
+                <span class="on">A</span><span>S</span><span>D</span>
+              </div>
+              <div class="mock__keys mock__keys--mouse"><span class="on">LMB</span><span>RMB</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Features ===================== -->
+    <section id="features" class="section">
+      <div class="container">
+        <h2 class="section__title">Warum <span data-brand>Kairo</span>?</h2>
+        <p class="section__sub">Gebaut für die Bedrock-PvP-Community: schlank, schnell und fair.</p>
+        <div class="grid grid--3">
+          <article class="card">
+            <div class="card__icon">⚡</div>
+            <h3>Leicht und schnell</h3>
+            <p>Das Overlay zeichnet direkt über das Spielbild und kostet kaum Leistung. Deine FPS bleiben, wo sie hingehören.</p>
+          </article>
+          <article class="card">
+            <div class="card__icon">🧭</div>
+            <h3>Übersichtliches Mod-Menü</h3>
+            <p>Im Spiel mit einer Taste öffnen, Mod in der Seitenleiste wählen, Einstellungen anpassen. Fertig.</p>
+          </article>
+          <article class="card">
+            <div class="card__icon">🎨</div>
+            <h3>Themes und Akzentfarben</h3>
+            <p>Dunkle Themes, eigene Akzentfarbe, alles live umschaltbar, in der App und im Spiel.</p>
+          </article>
+          <article class="card">
+            <div class="card__icon">🛡️</div>
+            <h3>Fair Play</h3>
+            <p>Keine Reach, kein Autoclicker, keine Paketmanipulation. Nur Anzeigen und Komfort, die keinen Vorteil im Kampf geben.</p>
+          </article>
+          <article class="card">
+            <div class="card__icon">👤</div>
+            <h3>Konto und Sync</h3>
+            <p>Melde dich an und behalte deine Einstellungen. Synchronisierung über mehrere PCs ist geplant.</p>
+          </article>
+          <article class="card">
+            <div class="card__icon">🧩</div>
+            <h3>Wächst mit</h3>
+            <p>Modularer Aufbau: neue Mods und Funktionen kommen regelmäßig dazu, ohne dass du etwas neu einrichten musst.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Mods ===================== -->
+    <section id="mods" class="section section--alt">
+      <div class="container">
+        <h2 class="section__title">Mods</h2>
+        <p class="section__sub">Was heute schon drin ist und was als Nächstes kommt.</p>
+        <div class="filter" role="tablist" aria-label="Mods filtern">
+          <button class="filter__btn is-active" data-filter="all">Alle</button>
+          <button class="filter__btn" data-filter="live">Verfügbar</button>
+          <button class="filter__btn" data-filter="planned">Geplant</button>
+        </div>
+        <div class="grid grid--4 mods">
+          <div class="mod" data-status="live"><b>Keystrokes</b><span>WASD, Leertaste und Maustasten live anzeigen</span><em class="tag tag--live">Verfügbar</em></div>
+          <div class="mod" data-status="live"><b>CPS-Zähler</b><span>Klicks pro Sekunde für links und rechts</span><em class="tag tag--live">Verfügbar</em></div>
+          <div class="mod" data-status="live"><b>FPS-Anzeige</b><span>Bilder pro Sekunde immer im Blick</span><em class="tag tag--live">Verfügbar</em></div>
+          <div class="mod" data-status="live"><b>Zoom</b><span>Weiches Heranzoomen per Taste</span><em class="tag tag--live">Verfügbar</em></div>
+          <div class="mod" data-status="planned"><b>Fullbright</b><span>Dunkle Bereiche besser erkennen</span><em class="tag">Geplant</em></div>
+          <div class="mod" data-status="planned"><b>Koordinaten</b><span>Position und Blickrichtung als HUD</span><em class="tag">Geplant</em></div>
+          <div class="mod" data-status="planned"><b>Rüstungs-HUD</b><span>Haltbarkeit von Rüstung und Item</span><em class="tag">Geplant</em></div>
+          <div class="mod" data-status="planned"><b>Uhr und Ping</b><span>Uhrzeit und Verbindung im Overlay</span><em class="tag">Geplant</em></div>
+          <div class="mod" data-status="planned"><b>Fadenkreuz</b><span>Eigenes Crosshair in Form und Farbe</span><em class="tag">Geplant</em></div>
+          <div class="mod" data-status="planned"><b>Toggle Sprint</b><span>Sprinten an/aus statt gedrückt halten</span><em class="tag">Geplant</em></div>
+          <div class="mod" data-status="planned"><b>Hitbox-Farben</b><span>Trefferfeedback besser sichtbar</span><em class="tag">Geplant</em></div>
+          <div class="mod" data-status="planned"><b>Motion Blur</b><span>Weichere Bewegungen, rein optisch</span><em class="tag">Geplant</em></div>
+        </div>
+        <p class="note">Liste ist ein Entwurf. Jede Mod wird vor dem Release auf die Regeln großer Server geprüft.</p>
+      </div>
+    </section>
+
+    <!-- ===================== Premium ===================== -->
+    <section id="premium" class="section">
+      <div class="container">
+        <h2 class="section__title">Free oder Premium</h2>
+        <p class="section__sub">Alle Mods bleiben kostenlos. Premium gibt Extras und unterstützt die Entwicklung.</p>
+        <div class="grid grid--3 plans">
+          <article class="plan">
+            <h3>Free</h3>
+            <div class="plan__price">0 €</div>
+            <ul>
+              <li>Alle Mods im Spiel</li>
+              <li>Dashboard und Einstellungen</li>
+              <li>Alle Themes und Akzentfarben</li>
+            </ul>
+            <a href="#download" class="btn btn--ghost btn--block">Kostenlos starten</a>
+          </article>
+          <article class="plan plan--featured">
+            <span class="plan__badge">Beliebt</span>
+            <h3>Premium</h3>
+            <div class="plan__price">?,?? € <small>/ Monat</small></div>
+            <ul>
+              <li>Alles aus Free</li>
+              <li>Erweiterte Statistiken</li>
+              <li>Eigene Themes</li>
+              <li>Exklusives Profil-Abzeichen</li>
+            </ul>
+            <button class="btn btn--primary btn--block" disabled>Bald verfügbar</button>
+          </article>
+          <article class="plan">
+            <h3>Premium+ <small class="muted">(Idee)</small></h3>
+            <div class="plan__price">?,?? € <small>/ Monat</small></div>
+            <ul>
+              <li>Alles aus Premium</li>
+              <li>Cloud-Sync für Einstellungen</li>
+              <li>Cosmetics (z. B. Umhänge)</li>
+              <li>Früher Zugang zu neuen Mods</li>
+            </ul>
+            <button class="btn btn--ghost btn--block" disabled>Bald verfügbar</button>
+          </article>
+        </div>
+        <p class="note">Preise und Inhalte sind Platzhalter.</p>
+      </div>
+    </section>
+
+    <!-- ===================== Download ===================== -->
+    <section id="download" class="section section--alt">
+      <div class="container download">
+        <div>
+          <h2 class="section__title">Download für Windows</h2>
+          <p class="section__sub">Installer herunterladen, starten, auf „Spielen“ klicken.</p>
+          <ol class="steps">
+            <li><b>Installer laden</b> und ausführen</li>
+            <li><b>Anmelden</b> oder als Gast weitermachen</li>
+            <li><b>Spielen</b> klicken, im Spiel mit <kbd>K</kbd> das Mod-Menü öffnen</li>
+          </ol>
+        </div>
+        <div class="download__box">
+          <div class="download__os">🪟 Windows 10 / 11 · 64-Bit</div>
+          <!-- TODO: Link zum Installer eintragen, sobald es einen Release gibt -->
+          <a class="btn btn--primary btn--lg btn--block is-disabled" href="#" aria-disabled="true" data-download>
+            Installer herunterladen
+          </a>
+          <div class="download__meta">
+            <span>Version <b>0.1.0-beta</b></span>
+            <span>Größe <b>– MB</b></span>
+            <span>Status <b class="accent">Bald verfügbar</b></span>
+          </div>
+          <ul class="download__req">
+            <li>Minecraft Bedrock Edition (Windows) installiert</li>
+            <li>.NET 10 Desktop Runtime (wird mitinstalliert)</li>
+            <li>Ca. 100 MB freier Speicher</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== FAQ ===================== -->
+    <section id="faq" class="section">
+      <div class="container container--narrow">
+        <h2 class="section__title">Häufige Fragen</h2>
+        <details>
+          <summary>Ist das ein Hack-Client?</summary>
+          <p>Nein. Alle Mods sind rein visuell oder Komfortfunktionen. Es gibt keine Funktionen, die dir im Kampf oder bei der Bewegung einen Vorteil verschaffen.</p>
+        </details>
+        <details>
+          <summary>Kann ich damit gebannt werden?</summary>
+          <p>Visuelle Clients sind auf den meisten Servern erlaubt. Prüfe trotzdem immer die Regeln des Servers, auf dem du spielst.</p>
+        </details>
+        <details>
+          <summary>Verändert der Client meine Minecraft-Dateien?</summary>
+          <p>Nein. Die App speichert nur ihre eigenen Einstellungen. Das Mod-Menü wird beim Start in das laufende Spiel geladen und zeichnet nur über das Spielbild.</p>
+        </details>
+        <details>
+          <summary>Was kostet das?</summary>
+          <p>Der Client und alle Mods sind kostenlos. Premium ist optional und bringt Extras wie Statistiken und eigene Themes.</p>
+        </details>
+        <details>
+          <summary>Gibt es den Client auch für Handy oder Konsole?</summary>
+          <p>Aktuell nur für Windows 10/11.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== Footer ===================== -->
+  <footer class="footer">
+    <div class="container footer__inner">
+      <div>
+        <a href="#top" class="brand"><span class="brand__logo" aria-hidden="true"></span><span data-brand>Kairo</span></a>
+        <p class="muted">© <span data-year>2026</span> <span data-brand>Kairo</span>. Alle Rechte vorbehalten.</p>
+      </div>
+      <nav class="footer__links" aria-label="Rechtliches">
+        <a href="#">Discord</a>
+        <a href="#">Impressum</a>
+        <a href="#">Datenschutz</a>
+        <a href="#">Nutzungsbedingungen</a>
+      </nav>
+    </div>
+    <p class="container footer__disclaimer">
+      Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt oder mit ihnen verbunden.
+    </p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
