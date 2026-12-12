@@ -141,6 +141,19 @@ namespace bc::game
         return active;
     }
 
+    void Report(const char* name, const char* feature, HookState state, const std::string& detail)
+    {
+        log::Info("Spiel-Hook {} ({}): {} – {}", name, feature, StateText(state), detail);
+        std::scoped_lock lock(g_mutex);
+        if (HookInfo* info = FindInfo(name))
+        {
+            info->state = state;
+            info->detail = detail;
+            return;
+        }
+        g_hooks.push_back({name, feature, state, detail});
+    }
+
     bool HooksAllowed()
     {
         std::scoped_lock lock(g_mutex);

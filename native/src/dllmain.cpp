@@ -8,6 +8,7 @@
 //
 // Was diese DLL tut:      Overlays und ein Menü über das Spielbild zeichnen.
 // Was sie NICHT tut:      Spielwerte, Netzwerkpakete oder Spielmechanik ändern.
+//                         (Für die Replay Mod werden empfangene Pakete nur mitgelesen.)
 // ===========================================================================
 #include "core/Log.h"
 #include "core/State.h"

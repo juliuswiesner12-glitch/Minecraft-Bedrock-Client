@@ -51,6 +51,16 @@ namespace bc::game
                      "48 8B ? 48 89 ? ? 48 89 ? ? 57 48 81 EC ? ? ? ? 0F 29 ? ? 0F 29 ? ? 44 0F ? ? ? 44 0F ? ? "
                      "? 48 8B ? ? ? ? ? 48 33 ? 48 89 ? ? ? 41 0F", // ältere 1.21.x
                  }},
+                // static std::shared_ptr<Packet> MinecraftPackets::createPacket(MinecraftPacketIds id)
+                // – erzeugt ein leeres Paket jeder Art (Grundlage der Replay-Aufnahme, siehe Packets.h).
+                {"MinecraftPackets::createPacket",
+                 {
+                     // 1.26.70 (Clang): selbst aus Minecraft.Windows.exe ermittelt. "cmp edx, 0x170" =
+                     // höchste Paketnummer, danach Sprungtabelle mit einem Fall pro Paketart.
+                     "56 48 83 EC 20 48 89 CE 81 FA ? ? 00 00 77 ? 89 D0 48 8D 0D ? ? ? ? 48 63 04 81 48 01 C8 FF E0",
+                     // ältere 1.21.x (Muster aus Flarial)
+                     "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC ? 48 8B F9 48 89 4C 24 ? 33 ED 81 FA",
+                 }},
             };
             return table;
         }
@@ -298,6 +308,26 @@ namespace bc::game
                     if (result.size() >= limit)
                         return result;
                 }
+            }
+        }
+        return result;
+    }
+
+    std::vector<const void*> FindPointers(const void* target, size_t limit)
+    {
+        std::vector<const void*> result;
+        const auto goal = reinterpret_cast<uintptr_t>(target);
+        for (const Range& range : DataRanges())
+        {
+            // Zeiger liegen in Bauplänen immer auf 8 Byte ausgerichtet.
+            auto first = (reinterpret_cast<uintptr_t>(range.begin) + 7) & ~uintptr_t(7);
+            for (auto p = first; p + 8 <= reinterpret_cast<uintptr_t>(range.end); p += 8)
+            {
+                if (*reinterpret_cast<const uintptr_t*>(p) != goal)
+                    continue;
+                result.push_back(reinterpret_cast<const void*>(p));
+                if (result.size() >= limit)
+                    return result;
             }
         }
         return result;

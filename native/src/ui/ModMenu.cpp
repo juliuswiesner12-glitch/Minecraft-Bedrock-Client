@@ -27,6 +27,7 @@
 #include "mods/ModManager.h"
 #include "ui/KeyNames.h"
 #include "ui/Lang.h"
+#include "ui/ReplayPage.h"
 #include "ui/Style.h"
 #include "ui/Widgets.h"
 
@@ -42,6 +43,7 @@ namespace bc::ui
     {
         // Welche Seite rechts gezeigt wird: Index in Manager().All() oder "Allgemein".
         constexpr int kGeneralPage = -1;
+        constexpr int kReplaysPage = -2;
         int g_selected = 0;
         char g_search[64] = "";
 
@@ -134,6 +136,7 @@ namespace bc::ui
             ImGui::Spacing();
             ImGui::Separator();
             ImGui::Spacing();
+            SidebarEntry("Replays", g_selected == kReplaysPage, nullptr, kReplaysPage);
             SidebarEntry(Tr("General", "Allgemein"), g_selected == kGeneralPage, nullptr, kGeneralPage);
         }
 
@@ -264,7 +267,7 @@ namespace bc::ui
             return;
 
         const auto& all = mods::Manager().All();
-        if (g_selected != kGeneralPage && (g_selected < 0 || g_selected >= static_cast<int>(all.size())))
+        if (g_selected != kGeneralPage && g_selected != kReplaysPage && (g_selected < 0 || g_selected >= static_cast<int>(all.size())))
             g_selected = all.empty() ? kGeneralPage : 0;
 
         // Bildschirm leicht abdunkeln, damit das Menü besser lesbar ist.
@@ -312,6 +315,8 @@ namespace bc::ui
             ImGui::BeginChild("##content", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
             if (g_selected == kGeneralPage)
                 DrawGeneralPage();
+            else if (g_selected == kReplaysPage)
+                DrawReplayPage();
             else
                 DrawModPage(*all[g_selected]);
             ImGui::EndChild();

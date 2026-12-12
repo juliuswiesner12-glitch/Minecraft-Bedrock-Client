@@ -94,6 +94,7 @@ BedrockClient.sln
 │       ├── hooks/InputHook.cpp        Taste K, Maus fürs Menü, Klick-Zähler für CPS
 │       ├── mods/                      Mod-Basisklasse, ModManager und die einzelnen Mods
 │       ├── render/                    Spielbild kopieren und mit Effekten zeichnen (Lupe, Aufhellung, Farbfilter)
+│       ├── replay/                    Replay Mod (im Aufbau): zurzeit Replay-Test 1, die Paket-Diagnose
 │       └── ui/                        Mod-Menü mit Seitenleiste, Bedienelemente, Design, Sprache (Lang.h)
 │
 ├── assets/brand/                      Kairo-Logo als SVG/PNG und Skript, das daraus das App-Icon erzeugt
@@ -369,9 +370,28 @@ Options::getGamma=48 83 EC 28 48 8B 01 48 8D 54 24 30 41 B8 36 00 00 00
   Minecraft-Interna nicht wissen, welches Menü offen ist. Genauer ginge es nur mit weiteren Hooks.
 - **Minecrafts eigenes Fadenkreuz ausblenden:** bräuchte Hooks; ein Ressourcenpaket kann es ausblenden.
 - **Koordinaten, Rüstungs-/Pfeilanzeige, Ping:** brauchen Daten aus dem Spiel bzw. Netzwerk, also Hooks.
-- **Replay-Mod:** Sehr großes Projekt (Aufnahme der Spielwelt), nicht Teil dieses Schritts.
+- **Replay-Mod:** Im Aufbau, siehe [Replay Mod](#replay-mod-im-aufbau).
 - **Taste K im Chat:** Die DLL weiß noch nicht, ob der Chat offen ist. Wer im Chat oft "k" tippt, stellt die
   Menü-Taste im Menü um (z. B. auf Einfg oder Rechte Umschalt-Taste).
+
+#### Replay Mod (im Aufbau)
+
+Ziel: Sessions in Welten und auf Servern aufnehmen und später mit freier Kamera, Pause und anderen
+Perspektiven ansehen, mit MP4-Export. Die Replay Mod nimmt die **Netzwerkpakete** auf, die Minecraft
+empfängt, und spielt sie später über einen eigenen kleinen Replay-Server auf dem PC wieder ab.
+Den vollständigen Plan mit Risiken gibt es als eigenes Dokument im Projekt.
+
+**Replay-Test 1: Paket-Diagnose** (Menü → *Replays*). Prüft, ob die Grundlage trägt:
+
+- `game/Packets.cpp` findet in Minecraft die Funktion, die Pakete erzeugt (`MinecraftPackets::createPacket`,
+  Signatur), hängt sich an die Stelle, an der jedes empfangene Paket weitergereicht wird (ein Hook pro
+  Paketart), und wandelt Pakete mit Minecrafts eigener Funktion (`Packet::write`) in Bytes um.
+  Den dafür nötigen `BinaryStream` findet es über einen Fehlertext im Spiel, mit Selbsttest.
+- `replay/PacketDiagnostics.cpp` zählt alle Pakete nach Art und Empfänger und schreibt nach
+  `%AppData%\BedrockClient\replay-test\`: `packets.txt` (Zusammenfassung) und `packets-raw.bin`
+  (die ersten 15 Minuten bzw. 300 MB als Rohdaten zum Auswerten).
+- Die Hooks **lesen nur**: Jedes Paket geht unverändert an Minecraft weiter. Passt der Aufbau nicht zur
+  Minecraft-Version, werden keine Hooks gesetzt und das Menü nennt den Grund.
 
 #### Fair Play
 

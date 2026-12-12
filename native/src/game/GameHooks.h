@@ -47,6 +47,10 @@ namespace bc::game
     // Rückgabe true = Hook ist gesetzt, *original zeigt auf die Originalfunktion.
     bool CreateHook(const char* signatureName, const char* feature, void* detour, void** original);
 
+    // Für Hooks, die nicht über CreateHook entstehen (z. B. die vielen Paket-Hooks der Replay Mod):
+    // Eintrag für Log und Statusliste im Mod-Menü anlegen bzw. aktualisieren.
+    void Report(const char* name, const char* feature, HookState state, const std::string& detail);
+
     // Dürfen in dieser Sitzung Spiel-Hooks gesetzt werden (Hauptschalter, Absturzschutz)?
     bool HooksAllowed();
 
