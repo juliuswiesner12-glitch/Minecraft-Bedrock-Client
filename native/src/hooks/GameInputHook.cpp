@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <atomic>
 #include <cstdint>
 
@@ -96,6 +97,21 @@ namespace bc::input
             int64_t lastWheelX = 0, lastWheelY = 0, lastPosX = 0, lastPosY = 0;
             Offsets current;
             int64_t loggedRaw = 0, loggedOut = 0; // Diagnose
+            int64_t reportedPosX = 0, reportedPosY = 0; // was Minecraft zuletzt als Position bekam
+
+            // Kamera beim Zoomen (Cinematic / Empfindlichkeit), siehe ApplyCamera.
+            bool cameraActive = false;
+            LARGE_INTEGER cameraLastStep{};
+            double rest1X = 0, rest1Y = 0; // Stufe 1: noch nicht angelaufen
+            double rest2X = 0, rest2Y = 0; // Stufe 2: gleitet noch nach
+            double fracX = 0, fracY = 0;   // Nachkommastellen
+
+            void ResetCamera()
+            {
+                cameraActive = false;
+                cameraLastStep = {};
+                rest1X = rest1Y = rest2X = rest2Y = fracX = fracY = 0;
+            }
 
             // Verlauf: ab welchem Zeitstempel welcher Versatz galt (Ringpuffer).
             static constexpr int kHistory = 128;
@@ -158,39 +174,122 @@ namespace bc::input
             return g_devices[kDevices - 1]; // sehr unwahrscheinlich
         }
 
+        // ------------------------------------------------------------------
+        // Kamera beim Zoomen
+        //
+        // Minecraft dreht die Kamera mit der Differenz der GameInput-Position zum
+        // letzten Aufruf (gefunden in Minecraft 1.26.70: GetCurrentReading, dann
+        // GetMouseState, dann "Position minus letzte Position"). Wir geben die echte
+        // Bewegung zeitlich verteilt weiter:
+        //   Stufe 1 ("Sanfter Anlauf") und Stufe 2 ("Nachgleiten") sind zwei weiche
+        //   Filter hintereinander. Insgesamt kommt genau die echte Bewegung an,
+        //   nur sanft beginnend und langsam auslaufend (wie Zoomify / Java-Cinematic).
+        //   Die Empfindlichkeit skaliert die Bewegung vorher.
+        // ------------------------------------------------------------------
+        void ApplyCamera(DeviceFilter& f, int64_t deltaX, int64_t deltaY, int64_t& outX, int64_t& outY)
+        {
+            const float smoothing = State().zoomCameraSmoothing.load(std::memory_order_relaxed);
+            const float ramp = State().zoomCameraRamp.load(std::memory_order_relaxed);
+            const float sensitivity = State().zoomSensitivity.load(std::memory_order_relaxed);
+
+            f.rest1X += static_cast<double>(deltaX) * sensitivity;
+            f.rest1Y += static_cast<double>(deltaY) * sensitivity;
+
+            LARGE_INTEGER now{}, frequency{};
+            QueryPerformanceCounter(&now);
+            QueryPerformanceFrequency(&frequency);
+            double dt = f.cameraActive && f.cameraLastStep.QuadPart
+                            ? double(now.QuadPart - f.cameraLastStep.QuadPart) / double(frequency.QuadPart)
+                            : 1.0 / 60.0;
+            dt = std::clamp(dt, 0.0, 0.1);
+            f.cameraLastStep = now;
+            f.cameraActive = true;
+
+            const double share1 = ramp > 0.0f ? 1.0 - std::exp(-dt * ramp) : 1.0;
+            const double share2 = smoothing > 0.0f ? 1.0 - std::exp(-dt * smoothing) : 1.0;
+            const double stage1X = f.rest1X * share1, stage1Y = f.rest1Y * share1;
+            f.rest1X -= stage1X;
+            f.rest1Y -= stage1Y;
+            f.rest2X += stage1X;
+            f.rest2Y += stage1Y;
+            const double moveX = f.rest2X * share2, moveY = f.rest2Y * share2;
+            f.rest2X -= moveX;
+            f.rest2Y -= moveY;
+            f.fracX += moveX;
+            f.fracY += moveY;
+            outX = static_cast<int64_t>(std::llround(f.fracX));
+            outY = static_cast<int64_t>(std::llround(f.fracY));
+            f.fracX -= static_cast<double>(outX);
+            f.fracY -= static_cast<double>(outY);
+        }
+
         void ApplyFilter(void* device, uint64_t timestamp, uint32_t& buttons, int64_t& posX, int64_t& posY,
                          int64_t& wheelX, int64_t& wheelY)
         {
             const bool menu = State().menuOpen.load(std::memory_order_relaxed);
             const bool zoom = State().zoomActive.load(std::memory_order_relaxed);
             const bool hideWheel = menu || zoom;
+            const bool camera = zoom && !menu &&
+                                (State().zoomCameraSmoothing.load(std::memory_order_relaxed) > 0.0f ||
+                                 State().zoomSensitivity.load(std::memory_order_relaxed) < 0.999f);
 
             AcquireSRWLockExclusive(&g_filterLock);
             DeviceFilter& f = FilterFor(device);
             const int64_t rawWheel = wheelY;
             Offsets use;
-            if (!f.hasLast || timestamp > f.lastTimestamp)
+            if (!f.hasLast || timestamp >= f.lastTimestamp)
             {
-                if (f.hasLast)
+                // Aktuelle Ablesung (neu oder nochmal abgefragt).
+                const bool fresh = !f.hasLast || timestamp > f.lastTimestamp;
+                int64_t deltaX = 0, deltaY = 0;
+                if (fresh)
                 {
-                    if (hideWheel)
+                    if (f.hasLast)
                     {
-                        f.current.wheelX += wheelX - f.lastWheelX;
-                        f.current.wheelY += wheelY - f.lastWheelY;
+                        if (hideWheel)
+                        {
+                            f.current.wheelX += wheelX - f.lastWheelX;
+                            f.current.wheelY += wheelY - f.lastWheelY;
+                        }
+                        deltaX = posX - f.lastPosX;
+                        deltaY = posY - f.lastPosY;
                     }
-                    if (menu)
+                    else
                     {
-                        f.current.posX += posX - f.lastPosX;
-                        f.current.posY += posY - f.lastPosY;
+                        f.reportedPosX = posX;
+                        f.reportedPosY = posY;
                     }
+                    f.hasLast = true;
+                    f.lastTimestamp = timestamp;
+                    f.lastWheelX = wheelX;
+                    f.lastWheelY = wheelY;
+                    f.lastPosX = posX;
+                    f.lastPosY = posY;
                 }
-                f.hasLast = true;
-                f.lastTimestamp = timestamp;
-                f.lastWheelX = wheelX;
-                f.lastWheelY = wheelY;
-                f.lastPosX = posX;
-                f.lastPosY = posY;
-                f.Push(timestamp);
+
+                if (menu)
+                {
+                    f.current.posX += deltaX;
+                    f.current.posY += deltaY;
+                    f.ResetCamera();
+                }
+                else if (camera)
+                {
+                    int64_t outX = 0, outY = 0;
+                    ApplyCamera(f, deltaX, deltaY, outX, outY);
+                    f.current.posX = posX - (f.reportedPosX + outX);
+                    f.current.posY = posY - (f.reportedPosY + outY);
+                }
+                else if (f.cameraActive)
+                    f.ResetCamera(); // Rest verwerfen, Versatz bleibt (kein Sprung)
+
+                f.reportedPosX = posX - f.current.posX;
+                f.reportedPosY = posY - f.current.posY;
+
+                if (fresh)
+                    f.Push(timestamp);
+                else
+                    f.history[(f.historyNext + DeviceFilter::kHistory - 1) % DeviceFilter::kHistory] = f.current;
                 use = f.current;
             }
             else
@@ -202,7 +301,7 @@ namespace bc::input
             posY -= use.posY;
 
             // Diagnose: die ersten Mausrad-Ablesungen beim Zoomen ins Log.
-            const bool log = zoom && g_debugLines < 40 && (rawWheel != f.loggedRaw || wheelY != f.loggedOut);
+            const bool log = zoom && g_debugLines < 12 && (rawWheel != f.loggedRaw || wheelY != f.loggedOut);
             if (log)
                 ++g_debugLines;
             f.loggedRaw = rawWheel;

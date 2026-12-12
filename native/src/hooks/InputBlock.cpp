@@ -2,13 +2,10 @@
 
 #include "core/Log.h"
 #include "core/State.h"
-#include "hooks/InputHook.h"
 
 #include <MinHook.h>
 
-#include <algorithm>
 #include <atomic>
-#include <cmath>
 #include <cstdint>
 
 #if defined(_MSC_VER)
@@ -89,120 +86,6 @@ namespace bc::input
 
         bool Zooming() { return State().zoomActive.load(std::memory_order_relaxed); }
 
-        // ------------------------------------------------------------------
-        // Kamera beim Zoomen (Cinematic-Glättung und angepasste Empfindlichkeit)
-        //
-        // Minecraft dreht die Kamera so: Zeiger mit GetCursorPos lesen, Abstand
-        // zur Bildmitte nehmen, Zeiger mit SetCursorPos zurück in die Mitte.
-        // Wir geben Minecraft nur einen Teil der echten Bewegung (Rest wird
-        // gesammelt und in den nächsten Bildern nachgeliefert): weiche Kamera.
-        // ------------------------------------------------------------------
-        std::atomic<unsigned> g_centerCycle{0}; // zählt SetCursorPos-Aufrufe
-
-        struct CameraSmoothing
-        {
-            bool active = false;
-            unsigned cycle = 0;
-            LARGE_INTEGER lastStep{};
-            double restX = 0, restY = 0;   // Stufe 1: noch nicht angelaufene Bewegung
-            double rest2X = 0, rest2Y = 0; // Stufe 2: angelaufen, gleitet noch nach
-            double fracX = 0, fracY = 0; // Nachkommastellen
-            LONG lastDx = 0, lastDy = 0; // echte Abweichung beim letzten Aufruf
-            LONG outX = 0, outY = 0;     // was Minecraft in diesem Schritt sieht
-        };
-        CameraSmoothing g_camera;
-        SRWLOCK g_cameraLock = SRWLOCK_INIT;
-
-        double SecondsSince(LARGE_INTEGER& last, bool update)
-        {
-            LARGE_INTEGER now{}, frequency{};
-            QueryPerformanceCounter(&now);
-            QueryPerformanceFrequency(&frequency);
-            const double seconds = last.QuadPart ? double(now.QuadPart - last.QuadPart) / double(frequency.QuadPart)
-                                                 : 1.0 / 60.0;
-            if (update)
-                last = now;
-            return seconds;
-        }
-
-        void ResetCamera()
-        {
-            AcquireSRWLockExclusive(&g_cameraLock);
-            if (g_camera.active)
-                g_camera = CameraSmoothing{};
-            ReleaseSRWLockExclusive(&g_cameraLock);
-        }
-
-        // Passt den von GetCursorPos gelieferten Punkt an. false = nichts zu tun.
-        bool AdjustCameraCursor(POINT* point, int centerX, int centerY)
-        {
-            const float smoothing = State().zoomCameraSmoothing.load(std::memory_order_relaxed);
-            const float sensitivity = State().zoomSensitivity.load(std::memory_order_relaxed);
-            const bool wanted = Zooming() && (smoothing > 0.0f || sensitivity < 0.999f);
-
-            AcquireSRWLockExclusive(&g_cameraLock);
-            if (!wanted)
-            {
-                ReleaseSRWLockExclusive(&g_cameraLock);
-                ResetCamera();
-                return false;
-            }
-
-            const LONG dx = point->x - centerX;
-            const LONG dy = point->y - centerY;
-            const unsigned cycle = g_centerCycle.load();
-            const bool first = !g_camera.active;
-            // Neuer Schritt: Minecraft hat den Zeiger zurückgesetzt oder es ist Zeit vergangen
-            // (mehrere Aufrufe im selben Bild zählen nur einmal).
-            const bool newStep = first || cycle != g_camera.cycle || SecondsSince(g_camera.lastStep, false) > 0.003;
-
-            const bool recentered = first || cycle != g_camera.cycle;
-            const LONG addX = recentered ? dx : dx - g_camera.lastDx;
-            const LONG addY = recentered ? dy : dy - g_camera.lastDy;
-            g_camera.restX += addX * sensitivity;
-            g_camera.restY += addY * sensitivity;
-            g_camera.lastDx = dx;
-            g_camera.lastDy = dy;
-            g_camera.active = true;
-
-            if (newStep)
-            {
-                const double dt = std::clamp(SecondsSince(g_camera.lastStep, true), 0.0, 0.1);
-                g_camera.cycle = cycle;
-                // Zwei Stufen hintereinander, damit die Kamera sanft anläuft (Stufe 1, "ramp")
-                // und danach weich ausgleitet (Stufe 2, "smoothing"). Beide geben insgesamt
-                // genau die echte Bewegung weiter, nur zeitlich verteilt. 0 = Stufe aus.
-                const float ramp = State().zoomCameraRamp.load(std::memory_order_relaxed);
-                const double share1 = ramp > 0.0f ? 1.0 - std::exp(-dt * ramp) : 1.0;
-                const double share2 = smoothing > 0.0f ? 1.0 - std::exp(-dt * smoothing) : 1.0;
-                const double stage1X = g_camera.restX * share1;
-                const double stage1Y = g_camera.restY * share1;
-                g_camera.restX -= stage1X;
-                g_camera.restY -= stage1Y;
-                g_camera.rest2X += stage1X;
-                g_camera.rest2Y += stage1Y;
-                const double moveX = g_camera.rest2X * share2;
-                const double moveY = g_camera.rest2Y * share2;
-                g_camera.rest2X -= moveX;
-                g_camera.rest2Y -= moveY;
-                g_camera.fracX += moveX;
-                g_camera.fracY += moveY;
-                g_camera.outX = static_cast<LONG>(std::lround(g_camera.fracX));
-                g_camera.outY = static_cast<LONG>(std::lround(g_camera.fracY));
-                g_camera.fracX -= g_camera.outX;
-                g_camera.fracY -= g_camera.outY;
-            }
-            else
-            {
-                // Gleicher Schritt: Minecraft fragt nochmal, gleiche Antwort.
-            }
-
-            point->x = centerX + g_camera.outX;
-            point->y = centerY + g_camera.outY;
-            ReleaseSRWLockExclusive(&g_cameraLock);
-            return true;
-        }
-
         // --- Originale -------------------------------------------------------
         using GetRawInputDataFn = UINT(WINAPI*)(HRAWINPUT, UINT, LPVOID, PUINT, UINT);
         using GetRawInputBufferFn = UINT(WINAPI*)(PRAWINPUT, PUINT, UINT);
@@ -281,14 +164,6 @@ namespace bc::input
                     }
                     return TRUE;
                 }
-
-                // Beim Zoomen mit gefangener Maus: Kamera glätten / Empfindlichkeit anpassen.
-                const BOOL ok = g_getCursorPos(point);
-                if (ok && point && Zooming() && g_hasCursor.load() && IsMouseCapturedByGame())
-                    AdjustCameraCursor(point, g_cursorX.load(), g_cursorY.load());
-                else
-                    ResetCamera();
-                return ok;
             }
             return g_getCursorPos(point);
         }
@@ -331,7 +206,6 @@ namespace bc::input
         g_cursorX = x;
         g_cursorY = y;
         g_hasCursor = true;
-        g_centerCycle.fetch_add(1);
     }
 
     void InstallInputBlock(HMODULE self)

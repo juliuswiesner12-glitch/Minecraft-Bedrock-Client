@@ -135,6 +135,15 @@ namespace bc::mods
         const bool holding = !state.menuOpen && input::IsKeyDown(m_key);
         state.zoomActive = holding;
 
+        // Neu gedrückt: auf die Startstärke zurück (wenn eingestellt).
+        if (holding && !m_wasHolding && m_resetOnPress)
+        {
+            m_factor = m_startFactor;
+            if (m_progress < 0.01f)
+                m_shown = m_factor; // war ganz rausgezoomt: direkt übernehmen
+        }
+        m_wasHolding = holding;
+
         if (holding)
             m_factor = std::clamp(m_factor + input::ConsumeWheelDelta() * 0.5f, 1.5f, 15.0f);
         else
@@ -207,7 +216,17 @@ namespace bc::mods
 
     void Zoom::OnSettings()
     {
-        ImGui::SliderFloat("Stärke", &m_factor, 1.5f, 15.0f, "%.1fx");
+        ui::ToggleRow("Jedes Mal mit gleicher Stärke starten", &m_resetOnPress);
+        if (m_resetOnPress)
+        {
+            ImGui::SliderFloat("Startstärke", &m_startFactor, 1.5f, 15.0f, "%.1fx");
+            ImGui::TextDisabled("Mausrad ändert die Stärke nur bis zum Loslassen.");
+        }
+        else
+        {
+            ImGui::SliderFloat("Stärke", &m_factor, 1.5f, 15.0f, "%.1fx");
+            ImGui::TextDisabled("Die mit dem Mausrad eingestellte Stärke bleibt fürs nächste Mal.");
+        }
         ui::KeybindButton("zoomkey", &m_key);
 
         ImGui::Spacing();
@@ -226,7 +245,7 @@ namespace bc::mods
             ImGui::Indent();
             ImGui::SliderInt("Nachgleiten", &m_cinematicSmoothness, 1, 10);
             ImGui::SliderInt("Sanfter Anlauf", &m_cinematicRamp, 0, 10);
-            ImGui::TextDisabled("Kamera gleitet nach einer Mausbewegung weich weiter und läuft sanft an.");
+            ImGui::TextDisabled("Kamera läuft sanft an und gleitet nach einer Mausbewegung langsam aus.");
             ImGui::Unindent();
         }
         ui::ToggleRow("Mausempfindlichkeit an Zoom anpassen", &m_relativeSensitivity);
@@ -274,6 +293,8 @@ namespace bc::mods
         m_cinematicRamp = std::clamp(config.GetInt(Key("cinematicRamp"), 5), 0, 10);
         m_relativeSensitivity = config.GetBool(Key("relativeSensitivity"), false);
         m_sensitivityStrength = std::clamp(config.GetInt(Key("sensitivityStrength"), 100), 10, 100);
+        m_resetOnPress = config.GetBool(Key("resetOnPress"), true);
+        m_startFactor = std::clamp(config.GetFloat(Key("startFactor"), m_factor), 1.5f, 15.0f);
         m_shown = m_factor;
         m_mode = std::clamp(config.GetInt(Key("mode"), Automatic), 0, 1);
     }
@@ -283,6 +304,8 @@ namespace bc::mods
         Mod::Save(config);
         config.SetInt(Key("key"), m_key);
         config.SetFloat(Key("factor"), m_factor);
+        config.SetBool(Key("resetOnPress"), m_resetOnPress);
+        config.SetFloat(Key("startFactor"), m_startFactor);
         config.SetBool(Key("smooth"), m_durationIn >= 0.01f);
         config.SetFloat(Key("durationIn"), m_durationIn);
         config.SetBool(Key("sameDuration"), m_sameDuration);

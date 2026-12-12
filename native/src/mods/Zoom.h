@@ -45,6 +45,11 @@ namespace bc::mods
         float m_progress = 0.0f; // 0 = nicht gezoomt, 1 = ganz gezoomt
         int m_mode = Automatic;
 
+        // Jedes Mal mit der gleichen Stärke starten (statt der vom letzten Zoomen).
+        bool m_resetOnPress = true;
+        float m_startFactor = 4.0f;
+        bool m_wasHolding = false;
+
         // Übergang: Dauer in Sekunden (0 = sofort). Beim Loslassen gleich oder eigene Dauer.
         float m_durationIn = 0.25f;
         bool m_sameDuration = true;
