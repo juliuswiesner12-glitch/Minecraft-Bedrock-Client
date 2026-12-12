@@ -111,7 +111,7 @@ set_target_properties(imgui minhook PROPERTIES
 
 target_include_directories(BedrockClientMods PRIVATE src)
 target_compile_definitions(BedrockClientMods PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
-target_link_libraries(BedrockClientMods PRIVATE imgui minhook d3d11 dxgi d3dcompiler dwmapi shell32 user32 ole32 version)
+target_link_libraries(BedrockClientMods PRIVATE imgui minhook d3d11 dxgi d3dcompiler dwmapi shell32 user32 ole32 oleaut32 uuid version)
 
 if(MSVC)
     target_compile_options(BedrockClientMods PRIVATE /W4 /permissive- /utf-8)

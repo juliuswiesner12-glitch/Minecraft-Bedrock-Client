@@ -175,7 +175,11 @@ internal static class Program
                 _server = server;
                 StartBridge(server.Port);
                 _state = "ready";
-                if (!options.NoOpen)
+                if (options.NoOpen)
+                {
+                    Log($"Bereit. Die Mod verbindet Minecraft ({server.ConnectUri}).");
+                }
+                else
                 {
                     OpenInMinecraft();
                 }
@@ -190,13 +194,11 @@ internal static class Program
         }
 
         /// <summary>
-        /// Öffnet den minecraft://connect-Link.
+        /// Öffnet den minecraft://connect-Link (nur ohne <c>--no-open</c>, z. B. beim Start von Hand).
         /// </summary>
         /// <remarks>
-        /// Über explorer.exe statt direkt: Dieses Programm wurde aus Minecraft heraus gestartet und hängt in dessen
-        /// Job-Objekt. Direkt geöffnet, würde auch der Link-Empfänger von Minecraft darin landen, und der kommt
-        /// dann nicht beim laufenden Spiel an (bei Frank getestet: nichts passiert). explorer.exe reicht den Link an
-        /// die laufende Windows-Oberfläche weiter, die ihn außerhalb des Jobs öffnet, wie ein Klick im Browser.
+        /// Startet die Mod im Spiel dieses Programm, öffnet sie den Link selbst über die Windows-Oberfläche
+        /// (siehe ReplayPlayer.cpp): Aus Minecraft heraus gestartet kam ein hier geöffneter Link beim Spiel nicht an.
         /// </remarks>
         private void OpenInMinecraft()
         {
@@ -207,19 +209,7 @@ internal static class Program
             Log($"Verbinde Minecraft: {server.ConnectUri}");
             try
             {
-                if (OperatingSystem.IsWindows())
-                {
-                    var info = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"))
-                    {
-                        UseShellExecute = false,
-                    };
-                    info.ArgumentList.Add(server.ConnectUri);
-                    using var _ = Process.Start(info);
-                }
-                else
-                {
-                    using var _ = Process.Start(new ProcessStartInfo(server.ConnectUri) { UseShellExecute = true });
-                }
+                using var _ = Process.Start(new ProcessStartInfo(server.ConnectUri) { UseShellExecute = true });
             }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
             {

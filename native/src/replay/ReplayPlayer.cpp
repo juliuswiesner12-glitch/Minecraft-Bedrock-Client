@@ -5,6 +5,11 @@
 
 #include <windows.h>
 
+#include <exdisp.h>
+#include <shellapi.h>
+#include <shldisp.h>
+#include <shlobj.h>
+
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -139,6 +144,78 @@ namespace bc::replay::player
             return result;
         }
 
+        // ------------------------------------------------------------------ Minecraft verbinden
+
+        // Kleiner Helfer: gibt ein COM-Objekt am Ende des Blocks frei.
+        template <typename T>
+        struct ComPtr
+        {
+            T* p = nullptr;
+            ~ComPtr() { if (p) p->Release(); }
+            T** operator&() { return &p; }
+            T* operator->() const { return p; }
+            explicit operator bool() const { return p != nullptr; }
+        };
+
+        // Öffnet einen Link so, als hätte man ihn im Windows-Explorer angeklickt: Die Anfrage läuft IM Prozess der
+        // Windows-Oberfläche (explorer.exe), über deren Skript-Schnittstelle "Shell.Application".
+        // Warum: Aus Minecraft heraus geöffnet (auch über ein gestartetes Programm) kam der minecraft://-Link beim
+        // laufenden Spiel nicht an; "explorer.exe <Link>" öffnete stattdessen den Ordner Dokumente.
+        // Vorgehen nach Raymond Chen ("The Old New Thing"): Desktop-Fenster suchen → dessen Ansicht → Shell.Application
+        // → ShellExecute.
+        bool OpenThroughDesktop(const std::wstring& link)
+        {
+            ComPtr<IShellWindows> windows;
+            if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&windows))))
+                return false;
+
+            VARIANT empty = {};
+            VariantInit(&empty);
+            long desktopWindow = 0;
+            ComPtr<IDispatch> desktop;
+            if (windows->FindWindowSW(&empty, &empty, SWC_DESKTOP, &desktopWindow, SWFO_NEEDDISPATCH, &desktop) != S_OK ||
+                !desktop)
+                return false;
+
+            ComPtr<IServiceProvider> services;
+            ComPtr<IShellBrowser> browser;
+            ComPtr<IShellView> view;
+            ComPtr<IDispatch> background;
+            ComPtr<IShellFolderViewDual> folderView;
+            ComPtr<IDispatch> application;
+            ComPtr<IShellDispatch2> shell;
+            if (FAILED(desktop->QueryInterface(IID_PPV_ARGS(&services))) ||
+                FAILED(services->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&browser))) ||
+                FAILED(browser->QueryActiveShellView(&view)) ||
+                FAILED(view->GetItemObject(SVGIO_BACKGROUND, IID_PPV_ARGS(&background))) ||
+                FAILED(background->QueryInterface(IID_PPV_ARGS(&folderView))) ||
+                FAILED(folderView->get_Application(&application)) ||
+                FAILED(application->QueryInterface(IID_PPV_ARGS(&shell))))
+                return false;
+
+            BSTR file = SysAllocString(link.c_str());
+            VARIANT show = {};
+            VariantInit(&show);
+            show.vt = VT_I4;
+            show.lVal = SW_SHOWNORMAL;
+            const HRESULT result = shell->ShellExecute(file, empty, empty, empty, show);
+            SysFreeString(file);
+            return SUCCEEDED(result);
+        }
+
+        void OpenLink(int port)
+        {
+            const std::wstring link = std::format(L"minecraft://connect/?serverUrl=127.0.0.1&serverPort={}", port);
+            if (OpenThroughDesktop(link))
+            {
+                log::Info("Replay: Verbindungs-Link über die Windows-Oberfläche geöffnet (Port {}).", port);
+                return;
+            }
+            // Notlösung: direkt öffnen.
+            const auto result = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", link.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+            log::Info("Replay: Windows-Oberfläche nicht erreichbar, Link direkt geöffnet (Ergebnis {}).", result);
+        }
+
         // ------------------------------------------------------------------ Ablauf einer Wiedergabe
 
         bool IsCurrent(uint64_t generation)
@@ -170,7 +247,7 @@ namespace bc::replay::player
 
             const DWORD pid = GetCurrentProcessId();
             const std::wstring pipe = std::format(L"kairo-replay-{}-{}", pid, generation);
-            std::wstring command = std::format(L"\"{}\" --capture \"{}\" --pipe {} --parent-pid {}", host.wstring(),
+            std::wstring command = std::format(L"\"{}\" --capture \"{}\" --pipe {} --parent-pid {} --no-open", host.wstring(),
                                                capture.wstring(), pipe, pid);
 
             STARTUPINFOW startup = {};
@@ -213,6 +290,14 @@ namespace bc::replay::player
 
         void Run(uint64_t generation, std::filesystem::path capture)
         {
+            // Für OpenThroughDesktop (COM). Dieser Thread gehört nur uns.
+            const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            struct ComScope
+            {
+                bool active;
+                ~ComScope() { if (active) CoUninitialize(); }
+            } comScope{SUCCEEDED(com)};
+
             const std::wstring pipeName = StartHost(generation, capture);
             if (pipeName.empty())
                 return;
@@ -224,6 +309,7 @@ namespace bc::replay::player
             }
 
             bool wasConnected = false;
+            bool linkOpened = false;
             auto goneSince = std::chrono::steady_clock::time_point{};
             std::string answer;
             for (;;)
@@ -231,6 +317,7 @@ namespace bc::replay::player
                 // Befehl holen (oder nach kPollInterval nur den Stand abfragen).
                 std::string command;
                 bool leave = false;
+                bool reconnect = false;
                 {
                     std::unique_lock lock(g_mutex);
                     g_wake.wait_for(lock, kPollInterval, [&] {
@@ -246,6 +333,11 @@ namespace bc::replay::player
                     {
                         command = std::move(g_commands.front());
                         g_commands.pop_front();
+                        if (command == "connect")
+                        {
+                            reconnect = true; // erledigt die Mod selbst, nicht das Programm
+                            command.clear();
+                        }
                     }
                 }
 
@@ -266,6 +358,13 @@ namespace bc::replay::player
                 if (!WriteLine(pipe, "status") || !ReadLine(pipe, answer))
                     break;
                 const HostStatus host = ParseStatus(answer);
+
+                // Sobald der Server bereit ist (und auf Wunsch erneut): Minecraft verbinden.
+                if (host.state == "ready" && host.port > 0 && (!linkOpened || reconnect))
+                {
+                    OpenLink(host.port);
+                    linkOpened = true;
+                }
 
                 // Hat der Nutzer die Welt selbst verlassen (Pausenmenü), ist das Replay vorbei.
                 const bool reconnecting = host.pending >= 0;
