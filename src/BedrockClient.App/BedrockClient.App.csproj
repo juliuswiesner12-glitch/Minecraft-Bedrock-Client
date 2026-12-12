@@ -11,6 +11,8 @@
     <AssemblyName>BedrockClient</AssemblyName>
   </PropertyGroup>
 
+  <!-- Hinweis: Windows-DPAPI (System.Security.Cryptography.ProtectedData) ist in WPF-Projekten
+       bereits enthalten und braucht kein eigenes NuGet-Paket. -->
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
@@ -21,5 +23,7 @@
     <ProjectReference Include="..\BedrockClient.UI\BedrockClient.UI.csproj" />
     <ProjectReference Include="..\BedrockClient.Modules.Dashboard\BedrockClient.Modules.Dashboard.csproj" />
     <ProjectReference Include="..\BedrockClient.Modules.Settings\BedrockClient.Modules.Settings.csproj" />
+    <ProjectReference Include="..\BedrockClient.Modules.Account\BedrockClient.Modules.Account.csproj" />
+    <ProjectReference Include="..\BedrockClient.Modules.Statistics\BedrockClient.Modules.Statistics.csproj" />
   </ItemGroup>
 </Project>

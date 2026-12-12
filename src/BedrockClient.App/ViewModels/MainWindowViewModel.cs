@@ -1,6 +1,7 @@
 using System.Reflection;
 using BedrockClient.Core.Modules;
 using BedrockClient.Core.Navigation;
+using BedrockClient.Core.Premium;
 using BedrockClient.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,7 +16,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly INavigationService _navigation;
     private readonly ISettingsService _settings;
 
-    public MainWindowViewModel(INavigationService navigation, ISettingsService settings)
+    public MainWindowViewModel(INavigationService navigation, ISettingsService settings, IFeatureAccess features)
     {
         _navigation = navigation;
         _settings = settings;
@@ -35,6 +36,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         _navigation.Navigated += (_, _) => OnNavigated();
         _settings.SettingsChanged += (_, s) => IsSidebarCompact = s.CompactSidebar;
+
+        // Schloss-Symbole in der Sidebar aktuell halten (Anmelden, Abmelden, Kauf).
+        UpdateLocks();
+        features.Changed += (_, _) => UpdateLocks();
     }
 
     public string Title => "Bedrock Client";
@@ -75,6 +80,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleSidebar() => _settings.Update(s => s.CompactSidebar = !s.CompactSidebar);
+
+    private void UpdateLocks()
+    {
+        foreach (var item in TopItems.Concat(BottomItems))
+        {
+            var module = _navigation.Modules.First(m => m.Id == item.ModuleId);
+            item.IsLocked = _navigation.IsLocked(module);
+        }
+    }
 
     private void OnNavigated()
     {

@@ -19,6 +19,10 @@ public sealed partial class NavigationItemViewModel : ObservableObject
 
     public string IconGlyph { get; }
 
+    /// <summary>Modul braucht eine Freischaltung (z. B. Premium), die der Benutzer gerade nicht hat.</summary>
+    [ObservableProperty]
+    public partial bool IsLocked { get; set; }
+
     /// <summary>Markiert den Eintrag der aktuell angezeigten Seite.</summary>
     [ObservableProperty]
     public partial bool IsSelected { get; set; }

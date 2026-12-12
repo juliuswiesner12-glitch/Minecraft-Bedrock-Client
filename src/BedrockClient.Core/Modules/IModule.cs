@@ -30,6 +30,16 @@ public interface IModule
     /// <summary>Das ViewModel der Startseite dieses Moduls. Die Navigation zeigt es an.</summary>
     Type PageViewModelType { get; }
 
+    /// <summary>
+    /// Funktion, die für dieses Modul freigeschaltet sein muss (z. B. ein Premium-Feature aus
+    /// <c>FeatureKeys</c>), oder <c>null</c>, wenn das Modul für alle verfügbar ist.
+    /// </summary>
+    /// <remarks>
+    /// Hat eine Standard-Implementierung: Bestehende Module müssen nichts ändern.
+    /// Ist die Funktion nicht freigeschaltet, zeigt die Navigation statt des Moduls einen Hinweis an.
+    /// </remarks>
+    string? RequiredFeature => null;
+
     /// <summary>Registriert die Services, ViewModels und Views des Moduls.</summary>
     void RegisterServices(IServiceCollection services);
 }

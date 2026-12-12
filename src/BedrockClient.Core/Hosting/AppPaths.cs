@@ -17,4 +17,8 @@ public sealed class AppPaths : IAppPaths
     public string DataDirectory { get; }
 
     public string SettingsFile => Path.Combine(DataDirectory, "settings.json");
+
+    public string SessionFile => Path.Combine(DataDirectory, "session.dat");
+
+    public string DevServerFile => Path.Combine(DataDirectory, "dev-server", "accounts.json");
 }

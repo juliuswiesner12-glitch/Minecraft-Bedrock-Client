@@ -39,6 +39,10 @@
                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                     <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
                                Visibility="{Binding DataContext.IsSidebarCompact, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBoolToVisibility}}" />
+                    <!-- Schloss für gesperrte Premium-Module -->
+                    <TextBlock Margin="8,0,0,0" Text="&#xE72E;" FontSize="11" Style="{StaticResource IconText}"
+                               Foreground="{DynamicResource TextMutedBrush}" ToolTip="Premium-Funktion"
+                               Visibility="{Binding IsLocked, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </Button>
         </DataTemplate>

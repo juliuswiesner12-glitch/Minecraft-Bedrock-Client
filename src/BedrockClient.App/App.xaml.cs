@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Threading;
 using BedrockClient.App.Hosting;
 using BedrockClient.App.Views;
+using BedrockClient.Core.Accounts;
 using BedrockClient.Core.Modules;
 using BedrockClient.Core.Settings;
 using BedrockClient.UI.Navigation;
@@ -21,6 +22,7 @@ namespace BedrockClient.App;
 ///   <item>Einstellungen laden und Theme anwenden.</item>
 ///   <item>Views der Module als DataTemplates registrieren.</item>
 ///   <item>Hauptfenster anzeigen und zur Startseite navigieren.</item>
+///   <item>Im Hintergrund eine gespeicherte Anmeldung wiederherstellen ("Angemeldet bleiben").</item>
 /// </list>
 /// </remarks>
 public partial class App : Application
@@ -52,6 +54,10 @@ public partial class App : Application
         }
 
         window.Show();
+
+        // Bewusst nicht abwarten: Das Fenster ist sofort da, die Anmeldung kommt einen Moment später dazu.
+        // TryRestoreSessionAsync wirft keine Exceptions, daher ist "fire and forget" hier unbedenklich.
+        _ = services.GetRequiredService<IAuthService>().TryRestoreSessionAsync();
     }
 
     protected override void OnExit(ExitEventArgs e)

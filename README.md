@@ -2,11 +2,12 @@
 
 Eine Desktop-Anwendung für die Minecraft Bedrock Edition, gebaut mit **C#, .NET 10 und WPF**.
 Langfristig soll daraus ein Companion-Client für die Bedrock-PvP-Community werden.
-Dieser Stand ist das **Grundgerüst**: Fenster, Navigation, Theme-System, Einstellungen und ein Modulsystem,
-auf dem alle späteren Funktionen aufbauen.
+Dieser Stand ist das **Grundgerüst**: Fenster, Navigation, Theme-System, Einstellungen, ein Modulsystem,
+auf dem alle späteren Funktionen aufbauen, und die **Grundlage für Benutzerkonten und Premium-Pakete**.
 
 > **Abgrenzung:** Die App greift weder auf den Minecraft-Prozess zu noch verändert sie Spieldateien.
-> Sie liest und schreibt ausschließlich ihre eigene Einstellungsdatei unter `%AppData%\BedrockClient\`.
+> Sie liest und schreibt ausschließlich ihre eigenen Dateien unter `%AppData%\BedrockClient\`
+> (Einstellungen, verschlüsselte Anmeldung und – nur in der Entwicklung – die Daten des Test-Servers).
 
 ---
 
@@ -43,6 +44,7 @@ BedrockClient.sln
 │   │   ├── Hosting/AppHost.cs             DI-Container: welche Schnittstelle → welche Klasse
 │   │   ├── Hosting/ModuleCatalog.cs       Liste aller Module (hier neue Module eintragen)
 │   │   ├── Hosting/AppearanceSync.cs      Überträgt Theme-Einstellungen auf die Oberfläche
+│   │   ├── Security/DpapiSecretProtector  Verschlüsselt das Anmelde-Token mit Windows-DPAPI
 │   │   ├── ViewModels/                    MainWindowViewModel, NavigationItemViewModel
 │   │   └── Views/MainWindow.xaml          Fenster mit eigener Titelleiste, Sidebar, Inhaltsbereich
 │   │
@@ -51,6 +53,9 @@ BedrockClient.sln
 │   │   ├── Navigation/                    INavigationService, NavigationService, INavigationAware
 │   │   ├── Settings/                      AppSettings, ISettingsService, JsonSettingsService
 │   │   ├── Theming/                       ThemeKind, IThemeService, HexColor
+│   │   ├── Accounts/                      Konten: IAuthService, AuthService, IAuthBackend, Token-Speicher, Eingabeprüfung
+│   │   ├── Accounts/Development/          DevAuthBackend (simulierter Server), DevPurchaseService (Demo-Kauf)
+│   │   ├── Premium/                       Abo-Stufen, Entitlements, FeatureKeys, PlanCatalog, IFeatureAccess, IPurchaseService
 │   │   └── Hosting/                       IAppPaths (wo die App schreiben darf)
 │   │
 │   ├── BedrockClient.UI/                  Gemeinsames Aussehen
@@ -62,19 +67,21 @@ BedrockClient.sln
 │   │   └── Converters/                    Kleine Helfer für Bindings
 │   │
 │   ├── BedrockClient.Modules.Dashboard/   Modul: Startseite
+│   ├── BedrockClient.Modules.Statistics/  Modul: Beispiel für ein Premium-Modul (Platzhalter)
+│   ├── BedrockClient.Modules.Account/     Modul: Anmelden, Registrieren, Profil, Pakete, Hinweis "gesperrt"
 │   └── BedrockClient.Modules.Settings/    Modul: Einstellungen
 │
 └── tests/
-    └── BedrockClient.Core.Tests/          xUnit-Tests für Navigation, Einstellungen, Farben, Module
+    └── BedrockClient.Core.Tests/          xUnit-Tests für Navigation, Einstellungen, Farben, Module, Konten, Premium
 ```
 
 ### Abhängigkeiten zwischen den Projekten
 
 ```
-          BedrockClient.App
-         /        |         \
- Modules.Dashboard  Modules.Settings
-         \        |         /
+                 BedrockClient.App
+         /         |          |         \
+ Modules.Dashboard  .Statistics  .Account  .Settings
+         \         |          |         /
           BedrockClient.UI
                   |
           BedrockClient.Core      ← kennt kein WPF
@@ -168,6 +175,47 @@ UI-Bibliothek: weniger Abhängigkeiten, und man sieht genau, wie die Styles funk
 - Paketversionen stehen zentral in `Directory.Packages.props`.
 - Eine GitHub-Action baut und testet jeden Pull Request auf Windows.
 
+### 11. Konten und Premium: erst die Grundlage, dann der Server
+
+Ziel: Benutzer können ein Konto anlegen und später Premium mit mehr Funktionen kaufen.
+Dafür braucht es am Ende einen **eigenen Server** (Konten, Abos) und einen **Zahlungsanbieter**.
+Beides ist eine größere Entscheidung – deshalb steht jetzt erst die Seite in der App, so gebaut,
+dass der Server später einfach "eingesteckt" wird.
+
+**Wie die Teile zusammenspielen:**
+
+```
+ Konto-Seite (Modul)  ──►  IAuthService  ──►  IAuthBackend  ──►  heute: DevAuthBackend (lokal simuliert)
+                               │                                später: echter Server über HTTPS
+                               ├─► ITokenStore ──► session.dat (mit DPAPI verschlüsselt)
+                               ▼
+ Navigation / Sidebar ◄── IFeatureAccess  ("Darf der Benutzer Funktion X?")
+```
+
+- **Keine Passwörter auf dem PC.** Das Passwort geht nur einmal an den Server. Gespeichert wird bei
+  "Angemeldet bleiben" ausschließlich ein **Refresh-Token**, verschlüsselt mit Windows-DPAPI
+  (nur dein Windows-Benutzer auf diesem PC kann es lesen).
+- **Zwei Tokens.** Ein kurzlebiges *Access-Token* (15 Min.) für Anfragen und ein langlebiges *Refresh-Token*
+  (30 Tage), mit dem die App sich still neue Access-Tokens holt. Bei jeder Erneuerung wird das Refresh-Token
+  ausgetauscht – ein gestohlenes altes Token ist dann wertlos.
+- **Features statt "ist Premium?".** Module fragen nach einzelnen Funktionen (`FeatureKeys`). Welche Funktionen
+  zu welchem Paket gehören, entscheidet der Server. So kann man Pakete später umbauen, ohne Module zu ändern.
+- **Sperre in der App = Komfort, kein Schutz.** Echte Premium-Inhalte (z. B. Daten vom Server) muss später der
+  Server nur an berechtigte Konten ausliefern. Die App kann man immer manipulieren, den Server nicht.
+- **Der Test-Server** (`DevAuthBackend`) verhält sich wie ein echter: Passwörter nur als PBKDF2-Hash, Tokens nur als
+  Hash, kleine künstliche Verzögerung. So kannst du alles heute schon durchklicken. Seine "Datenbank" liegt unter
+  `%AppData%\BedrockClient\dev-server\accounts.json`.
+- **Bezahlen** läuft später nie in der App: Die App öffnet die Bezahlseite des Anbieters im Browser, der Anbieter
+  meldet dem Server "bezahlt", der Server schaltet frei. Bis dahin schaltet der Demo-Kauf Premium sofort und
+  kostenlos frei.
+
+**Ausprobieren:** App starten → *Konto* → registrieren → *Statistiken* in der Sidebar ist mit Schloss gesperrt →
+*Konto* → "Premium holen (Demo)" → *Statistiken* ist offen.
+
+**Später auf einen echten Server umstellen:** In `AppHost.cs` die drei Zeilen unter "Solange es keinen echten
+Server gibt" durch die echten Umsetzungen ersetzen (z. B. `HttpAuthBackend`, `StripePurchaseService`).
+Sonst ändert sich nichts.
+
 ---
 
 ## Ein neues Modul hinzufügen
@@ -202,11 +250,17 @@ Beispiel: ein Modul „Server-Favoriten“.
 
 Fertig – der Eintrag erscheint in der Sidebar und kann als Startseite gewählt werden.
 
+**Premium-Modul?** Eine Zeile mehr in der Modulklasse genügt:
+`public string? RequiredFeature => FeatureKeys.MeineFunktion;` (Konstante in `Core/Premium/Entitlements.cs` ergänzen
+und im `PlanCatalog` dem Premium-Paket zuordnen). Ohne Freischaltung zeigt die Sidebar ein Schloss, und statt
+der Seite erscheint ein Hinweis mit Link zum Konto. Vorlage: `BedrockClient.Modules.Statistics`.
+
 ---
 
 ## Ideen für die nächsten Schritte
 
 - Mehrsprachigkeit (Deutsch/Englisch) über Ressourcen-Dateien
+- Echten Konto-Server und Zahlungsanbieter anbinden (siehe Abschnitt 11)
 - Weitere Module, z. B. Server-Favoriten mit Online-Status, Statistiken, Community-News
 - Logging in eine Datei für einfachere Fehlersuche
 - App-Icon und Installer (z. B. MSIX)

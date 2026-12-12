@@ -12,4 +12,16 @@ public interface IAppPaths
 
     /// <summary>Pfad der Einstellungsdatei.</summary>
     string SettingsFile { get; }
+
+    /// <summary>
+    /// Verschlüsselte Datei mit dem Anmelde-Token ("Angemeldet bleiben").
+    /// Enthält niemals ein Passwort.
+    /// </summary>
+    string SessionFile { get; }
+
+    /// <summary>
+    /// Datenbank des lokalen Entwicklungs-Servers (<c>DevAuthBackend</c>).
+    /// Simuliert den späteren echten Server und wird mit diesem überflüssig.
+    /// </summary>
+    string DevServerFile { get; }
 }

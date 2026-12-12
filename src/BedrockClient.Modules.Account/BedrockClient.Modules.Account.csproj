@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Modul "Account": Anmelden, Registrieren, Konto und Premium-Pakete. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>BedrockClient.Modules.Account</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BedrockClient.Core\BedrockClient.Core.csproj" />
+    <ProjectReference Include="..\BedrockClient.UI\BedrockClient.UI.csproj" />
+  </ItemGroup>
+</Project>
