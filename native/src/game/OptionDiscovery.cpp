@@ -14,6 +14,7 @@
 #include <cstring>
 #include <fstream>
 #include <mutex>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -388,7 +389,8 @@ namespace bc::game::discovery
         AddBroadCandidates();
         log::Info("Erkennung: {} Funktionen nach bekanntem Muster, {} nach allgemeinem Muster.", exact,
                   g_candidateCount - exact);
-        WriteDiagnosis();
+        // Im Hintergrund: Das Durchsuchen dauert ein bis zwei Sekunden und soll das Menü nicht aufhalten.
+        std::thread(WriteDiagnosis).detach();
         log::Info("Erkennung: {} Einstellungs-Funktionen (Kommazahl) gefunden{}. Nummern:{}", g_candidateCount,
                   g_candidateCount >= kMaxCandidates ? " (Obergrenze erreicht)" : "", ids.empty() ? " keine" : ids);
     }
