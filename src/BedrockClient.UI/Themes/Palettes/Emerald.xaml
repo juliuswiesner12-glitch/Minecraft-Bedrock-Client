@@ -1,0 +1,20 @@
+<!--
+  Farbpalette "Emerald".
+  Jede Palette definiert GENAU dieselben Schlüssel. Der ThemeService tauscht beim
+  Theme-Wechsel nur diese eine Datei aus; alle Styles verwenden DynamicResource
+  und aktualisieren sich dadurch sofort.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="BackgroundBrush" Color="#0F1A16" />
+    <SolidColorBrush x:Key="SidebarBrush" Color="#0A1310" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#15231E" />
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#1C2E27" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#24392F" />
+    <SolidColorBrush x:Key="BorderLineBrush" Color="#2A4237" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#E6F2EC" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A3BDB1" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#67806F" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#EF4444" />
+    <SolidColorBrush x:Key="DangerHoverBrush" Color="#C42B1C" />
+</ResourceDictionary>

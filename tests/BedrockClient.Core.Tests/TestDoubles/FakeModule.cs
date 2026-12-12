@@ -1,0 +1,39 @@
+using BedrockClient.Core.Modules;
+using BedrockClient.Core.Navigation;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BedrockClient.Core.Tests.TestDoubles;
+
+internal sealed class FakeModule(string id, Type pageViewModelType, int order = 0, NavigationPlacement placement = NavigationPlacement.Top)
+    : IModule
+{
+    public string Id { get; } = id;
+
+    public string DisplayName => Id;
+
+    public string IconGlyph => "?";
+
+    public int Order { get; } = order;
+
+    public NavigationPlacement Placement { get; } = placement;
+
+    public Type PageViewModelType { get; } = pageViewModelType;
+
+    public void RegisterServices(IServiceCollection services) => services.AddTransient(PageViewModelType);
+}
+
+internal sealed class PageA : NavigationProbe;
+
+internal sealed class PageB : NavigationProbe;
+
+/// <summary>Seite, die mitzählt, wie oft sie betreten und verlassen wurde.</summary>
+internal abstract class NavigationProbe : INavigationAware
+{
+    public int NavigatedToCount { get; private set; }
+
+    public int NavigatedFromCount { get; private set; }
+
+    public void OnNavigatedTo() => NavigatedToCount++;
+
+    public void OnNavigatedFrom() => NavigatedFromCount++;
+}

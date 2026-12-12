@@ -1,0 +1,130 @@
+<Window x:Class="BedrockClient.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:BedrockClient.App.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:MainWindowViewModel}"
+        Title="{Binding Title}"
+        Width="1200" Height="760"
+        MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="{DynamicResource BaseFont}">
+
+    <!--
+      WindowChrome ersetzt die Standard-Titelleiste von Windows durch unsere eigene.
+      Fenster verschieben, Größe ändern und Aero-Snap funktionieren weiterhin.
+    -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- Vorlage für einen Sidebar-Eintrag. DataContext: NavigationItemViewModel. -->
+        <DataTemplate x:Key="NavItemTemplate" DataType="{x:Type vm:NavigationItemViewModel}">
+            <Button Style="{StaticResource NavButtonStyle}"
+                    Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    CommandParameter="{Binding}"
+                    ToolTip="{Binding DisplayName}"
+                    ToolTipService.IsEnabled="{Binding DataContext.IsSidebarCompact, RelativeSource={RelativeSource AncestorType=Window}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Width="20" Margin="14,0" Text="{Binding IconGlyph}" Style="{StaticResource IconText}"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
+                               Visibility="{Binding DataContext.IsSidebarCompact, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBoolToVisibility}}" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border x:Name="RootBorder">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ======================= Sidebar ======================= -->
+            <Border x:Name="Sidebar"
+                    Background="{DynamicResource SidebarBrush}"
+                    BorderBrush="{DynamicResource BorderLineBrush}"
+                    BorderThickness="0,0,1,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Width" Value="240" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSidebarCompact}" Value="True">
+                                <Setter Property="Width" Value="68" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+
+                <DockPanel Margin="10,0">
+                    <!-- Logo (liegt im Titelleisten-Bereich und kann zum Verschieben genutzt werden) -->
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="64" Margin="4,0,0,8">
+                        <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center">
+                            <TextBlock Text="B" FontSize="18" FontWeight="Bold"
+                                       Foreground="{DynamicResource AccentForegroundBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Margin="12,0,0,0" VerticalAlignment="Center"
+                                   Text="Bedrock Client" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   Visibility="{Binding IsSidebarCompact, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </StackPanel>
+
+                    <!-- Unterer Bereich: Einstellungen, Einklappen, Version -->
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,12">
+                        <ItemsControl ItemsSource="{Binding BottomItems}" ItemTemplate="{StaticResource NavItemTemplate}" />
+
+                        <Button Style="{StaticResource NavButtonStyle}"
+                                Command="{Binding ToggleSidebarCommand}"
+                                ToolTip="Sidebar ein-/ausklappen">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Width="20" Margin="14,0" Text="&#xE700;" Style="{StaticResource IconText}"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                <TextBlock Text="Einklappen" VerticalAlignment="Center"
+                                           Visibility="{Binding IsSidebarCompact, Converter={StaticResource InverseBoolToVisibility}}" />
+                            </StackPanel>
+                        </Button>
+
+                        <TextBlock Margin="14,10,0,0" Text="{Binding AppVersion}" Style="{StaticResource CaptionText}"
+                                   Visibility="{Binding IsSidebarCompact, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </StackPanel>
+
+                    <!-- Hauptbereich: Feature-Module -->
+                    <ItemsControl ItemsSource="{Binding TopItems}" ItemTemplate="{StaticResource NavItemTemplate}" />
+                </DockPanel>
+            </Border>
+
+            <!-- ======================= Inhalt ======================= -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="40" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Titelleiste mit Fenster-Buttons -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="Minimieren"
+                            WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMinimizeClick" />
+                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximieren"
+                            WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMaximizeRestoreClick" />
+                    <Button Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" ToolTip="Schließen"
+                            WindowChrome.IsHitTestVisibleInChrome="True" Click="OnCloseClick" />
+                </StackPanel>
+
+                <!-- Hier erscheint die aktuelle Seite. Die passende View wählt WPF über die DataTemplates der Module. -->
+                <ContentControl Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

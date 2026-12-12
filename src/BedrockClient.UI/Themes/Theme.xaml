@@ -1,0 +1,13 @@
+<!--
+  Einstiegspunkt für alle gemeinsamen Styles.
+  Die App bindet diese Datei UND eine Farbpalette (Themes/Palettes/*.xaml) in App.xaml ein.
+  Die Palette liegt bewusst getrennt, damit der ThemeService sie austauschen kann.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/BedrockClient.UI;component/Themes/Styles/Accent.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BedrockClient.UI;component/Themes/Styles/Typography.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BedrockClient.UI;component/Themes/Styles/Controls.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

@@ -1,0 +1,212 @@
+# Bedrock Client
+
+Eine Desktop-Anwendung für die Minecraft Bedrock Edition, gebaut mit **C#, .NET 10 und WPF**.
+Langfristig soll daraus ein Companion-Client für die Bedrock-PvP-Community werden.
+Dieser Stand ist das **Grundgerüst**: Fenster, Navigation, Theme-System, Einstellungen und ein Modulsystem,
+auf dem alle späteren Funktionen aufbauen.
+
+> **Abgrenzung:** Die App greift weder auf den Minecraft-Prozess zu noch verändert sie Spieldateien.
+> Sie liest und schreibt ausschließlich ihre eigene Einstellungsdatei unter `%AppData%\BedrockClient\`.
+
+---
+
+## Schnellstart
+
+Voraussetzungen: Windows 10/11 und das [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+Als Editor eignen sich Visual Studio 2026 oder JetBrains Rider.
+
+```powershell
+git clone https://github.com/juliuswiesner12-glitch/Minecraft-Bedrock-Client.git
+cd Minecraft-Bedrock-Client
+
+dotnet build                                   # alles bauen
+dotnet test                                    # Unit-Tests ausführen
+dotnet run --project src/BedrockClient.App     # App starten
+```
+
+In Visual Studio: `BedrockClient.sln` öffnen, `BedrockClient.App` als Startprojekt wählen, F5 drücken.
+
+---
+
+## Projektstruktur
+
+```
+BedrockClient.sln
+├── Directory.Build.props          Gemeinsame Einstellungen aller Projekte (Nullable, Warnungen = Fehler, Version)
+├── Directory.Packages.props       Zentrale Liste aller NuGet-Versionen
+├── global.json                    Legt das .NET-SDK fest (10.0)
+├── .github/workflows/build.yml    Automatischer Build + Tests bei jedem Push/PR
+│
+├── src/
+│   ├── BedrockClient.App/                 Startprojekt (Composition Root)
+│   │   ├── App.xaml(.cs)                  Startablauf, globale Ressourcen, Fehlerbehandlung
+│   │   ├── Hosting/AppHost.cs             DI-Container: welche Schnittstelle → welche Klasse
+│   │   ├── Hosting/ModuleCatalog.cs       Liste aller Module (hier neue Module eintragen)
+│   │   ├── Hosting/AppearanceSync.cs      Überträgt Theme-Einstellungen auf die Oberfläche
+│   │   ├── ViewModels/                    MainWindowViewModel, NavigationItemViewModel
+│   │   └── Views/MainWindow.xaml          Fenster mit eigener Titelleiste, Sidebar, Inhaltsbereich
+│   │
+│   ├── BedrockClient.Core/                Logik ohne WPF – komplett testbar
+│   │   ├── Modules/                       IModule, PageRegistration, AddModule/AddPage
+│   │   ├── Navigation/                    INavigationService, NavigationService, INavigationAware
+│   │   ├── Settings/                      AppSettings, ISettingsService, JsonSettingsService
+│   │   ├── Theming/                       ThemeKind, IThemeService, HexColor
+│   │   └── Hosting/                       IAppPaths (wo die App schreiben darf)
+│   │
+│   ├── BedrockClient.UI/                  Gemeinsames Aussehen
+│   │   ├── Themes/Palettes/               Dark.xaml, Midnight.xaml, Emerald.xaml (Farbpaletten)
+│   │   ├── Themes/Styles/                 Accent, Typography, Controls (Buttons, Schalter, Karten …)
+│   │   ├── Themes/Theme.xaml              Bündelt alle Styles
+│   │   ├── Theming/ThemeService.cs        Wechselt Palette und Akzentfarbe zur Laufzeit
+│   │   ├── Navigation/                    PageTemplateRegistrar (ViewModel → View)
+│   │   └── Converters/                    Kleine Helfer für Bindings
+│   │
+│   ├── BedrockClient.Modules.Dashboard/   Modul: Startseite
+│   └── BedrockClient.Modules.Settings/    Modul: Einstellungen
+│
+└── tests/
+    └── BedrockClient.Core.Tests/          xUnit-Tests für Navigation, Einstellungen, Farben, Module
+```
+
+### Abhängigkeiten zwischen den Projekten
+
+```
+          BedrockClient.App
+         /        |         \
+ Modules.Dashboard  Modules.Settings
+         \        |         /
+          BedrockClient.UI
+                  |
+          BedrockClient.Core      ← kennt kein WPF
+```
+
+Die Pfeile zeigen nur nach unten. **Core** kennt niemanden, **Module** kennen sich gegenseitig nicht,
+und nur die **App** kennt alle. Dadurch kann man ein Modul ändern oder entfernen, ohne andere anzufassen.
+
+---
+
+## Wichtige Entscheidungen und warum
+
+### 1. .NET 10 (LTS) und WPF
+.NET 10 ist eine Long-Term-Support-Version mit Updates bis November 2028. Für ein langfristiges Projekt ist das
+stabiler als die kurzlebigen Zwischenversionen. WPF ist ausgereift, gut dokumentiert und erlaubt komplett eigene Designs.
+
+### 2. Aufteilung in mehrere Projekte
+Ein einziges großes Projekt wäre am Anfang einfacher, wird aber schnell unübersichtlich. Die Trennung erzwingt saubere
+Grenzen: Der Compiler verhindert zum Beispiel, dass Core-Code aus Versehen WPF benutzt.
+Das macht die Logik testbar, und die Tests laufen sogar ohne Windows.
+
+### 3. MVVM mit CommunityToolkit.Mvvm
+**MVVM** (Model–View–ViewModel) trennt das Aussehen (XAML-View) vom Verhalten (ViewModel).
+Die Views enthalten praktisch keinen Code; sie zeigen nur an, was das ViewModel bereitstellt.
+Das [CommunityToolkit.Mvvm](https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/) von Microsoft erzeugt den
+wiederkehrenden Code automatisch:
+
+```csharp
+[ObservableProperty]
+public partial bool CompactSidebar { get; set; }   // erzeugt Property + Änderungsbenachrichtigung
+
+[RelayCommand]
+private void ResetToDefaults() => ...              // erzeugt ResetToDefaultsCommand für Buttons
+```
+
+### 4. Dependency Injection mit Microsoft.Extensions.Hosting
+Klassen erstellen ihre Abhängigkeiten nicht selbst, sondern bekommen sie im Konstruktor übergeben.
+Welche Implementierung genutzt wird, steht an genau einer Stelle: `AppHost.cs`.
+Das ist derselbe Standard wie in ASP.NET Core, bringt Logging gleich mit und erleichtert Tests (dort übergibt man einfach Testobjekte).
+
+### 5. Modulsystem (`IModule`)
+Jede Funktion ist ein Modul. Ein Modul sagt, wie es in der Sidebar heißt, welches Icon es hat, wo es steht,
+und registriert seine eigenen Seiten. **Die Sidebar wird aus den Modulen erzeugt** und steht nicht fest im XAML.
+
+Bewusst **kein** Nachladen von DLLs zur Laufzeit (Plugins): Das bringt am Anfang viel Komplexität
+(Versionen, Sicherheit, Fehlersuche) bei wenig Nutzen. Die Schnittstelle ist so gebaut, dass man das später ergänzen kann.
+
+### 6. Navigation über ViewModels
+Der `INavigationService` kennt nur ViewModels. Welche View dazu gehört, meldet jedes Modul mit
+`services.AddPage<MeinViewModel, MeineView>()`. Beim Start erzeugt `PageTemplateRegistrar` daraus WPF-DataTemplates.
+Im Hauptfenster genügt deshalb ein einziges `ContentControl`, das an die aktuelle Seite gebunden ist.
+
+Seiten-ViewModels können `INavigationAware` implementieren, um beim Betreten/Verlassen benachrichtigt zu werden
+(die Einstellungsseite nutzt das, um Ereignis-Abos sauber wieder abzumelden).
+
+### 7. Theme-System
+- **Paletten** (`Themes/Palettes/*.xaml`) definieren alle Grundfarben unter festen Namen wie `BackgroundBrush`,
+  `SurfaceBrush`, `TextPrimaryBrush`. Jede Palette hat exakt dieselben Schlüssel.
+- **Styles** benutzen ausschließlich `{DynamicResource …}`. Dadurch aktualisiert sich die Oberfläche sofort,
+  wenn der `ThemeService` die Palette austauscht – ohne Neustart.
+- **Akzentfarbe** ist frei wählbar. Der `ThemeService` berechnet daraus automatisch eine Hover-Variante, einen
+  transparenten Hintergrundton und eine lesbare Textfarbe (Schwarz oder Weiß, je nach Helligkeit).
+
+Eine neue Palette hinzufügen: `Dark.xaml` kopieren, Farben anpassen, einen Wert in `ThemeKind` ergänzen
+und in `SettingsViewModel.ThemeOptions` eintragen.
+
+### 8. Einstellungen
+`JsonSettingsService` speichert `AppSettings` als lesbare JSON-Datei unter `%AppData%\BedrockClient\settings.json`.
+
+- Jede Änderung wird **sofort gespeichert**; es gibt keinen „Speichern“-Button, den man vergessen kann.
+- Geschrieben wird zuerst in eine temporäre Datei, die dann die alte ersetzt. Ein Absturz beim Schreiben
+  zerstört so nie die vorhandenen Einstellungen.
+- Eine beschädigte Datei wird als `settings.json.broken` gesichert, die App startet mit Standardwerten.
+- Ungültige Werte (z. B. eine kaputte Farbe) werden beim Laden korrigiert.
+- Neue Einstellungen bekommen in älteren Dateien automatisch ihren Standardwert.
+
+Das Einstellungs-ViewModel ändert nur die Einstellungen. Wie sich das auf das Aussehen auswirkt, entscheidet
+zentral der `AppearanceSync` in der App. So gibt es genau einen Weg von „Einstellung geändert“ zu „Oberfläche aktualisiert“.
+
+**Verfügbare Einstellungen:** Farbschema, Akzentfarbe (Vorgaben oder eigener Hex-Wert), kompakte Sidebar,
+Startseite, minimiert starten, Zurücksetzen auf Standard.
+
+### 9. Eigene Titelleiste mit `WindowChrome`
+Die Standard-Titelleiste von Windows ist hell bzw. passt nicht zum Design. Mit `WindowChrome` zeichnen wir sie selbst,
+behalten aber Verschieben, Größenänderung, Doppelklick-Maximieren und Aero-Snap. Bewusst ohne zusätzliche
+UI-Bibliothek: weniger Abhängigkeiten, und man sieht genau, wie die Styles funktionieren.
+
+### 10. Codequalität
+- `Nullable` ist aktiv: Der Compiler warnt vor möglichen `null`-Fehlern.
+- `TreatWarningsAsErrors`: Warnungen müssen behoben werden, statt sich anzusammeln.
+- Paketversionen stehen zentral in `Directory.Packages.props`.
+- Eine GitHub-Action baut und testet jeden Pull Request auf Windows.
+
+---
+
+## Ein neues Modul hinzufügen
+
+Beispiel: ein Modul „Server-Favoriten“.
+
+1. **Projekt anlegen** – am einfachsten das Dashboard-Projekt kopieren und umbenennen:
+   `src/BedrockClient.Modules.Servers/BedrockClient.Modules.Servers.csproj`, dann `dotnet sln add …`.
+2. **ViewModel und View** erstellen: `ServersViewModel` (erbt von `ObservableObject`) und `ServersView.xaml` (UserControl).
+3. **Modulklasse** schreiben:
+
+   ```csharp
+   public sealed class ServersModule : IModule
+   {
+       public string Id => "servers";
+       public string DisplayName => "Server";
+       public string IconGlyph => "";           // Icon aus "Segoe Fluent Icons"
+       public int Order => 10;                        // nach dem Dashboard (0)
+       public NavigationPlacement Placement => NavigationPlacement.Top;
+       public Type PageViewModelType => typeof(ServersViewModel);
+
+       public void RegisterServices(IServiceCollection services)
+       {
+           services.AddPage<ServersViewModel, ServersView>();
+           // eigene Services des Moduls hier registrieren
+       }
+   }
+   ```
+
+4. **Registrieren**: Projekt in `BedrockClient.App` referenzieren und in `ModuleCatalog.cs` eine Zeile ergänzen:
+   `services.AddModule<ServersModule>();`
+
+Fertig – der Eintrag erscheint in der Sidebar und kann als Startseite gewählt werden.
+
+---
+
+## Ideen für die nächsten Schritte
+
+- Mehrsprachigkeit (Deutsch/Englisch) über Ressourcen-Dateien
+- Weitere Module, z. B. Server-Favoriten mit Online-Status, Statistiken, Community-News
+- Logging in eine Datei für einfachere Fehlersuche
+- App-Icon und Installer (z. B. MSIX)
