@@ -464,8 +464,8 @@ durch die Welt. Das macht `Playback/SpectatorConversion.cs`, bevor die Wiedergab
 
 Damit das auch auf Servern geht, liest die Mod seit diesem Schritt mit, was das Spiel **sendet**
 (`kObservedSentIds` in `native/src/game/Packets.h`): Bewegung, Arm schwingen, Gegenstand in der Hand, Bauen und
-Interagieren. Dafür hängt sie sich in `LoopbackPacketSender::send` und `::sendToServer` ein (gefunden über die
-Typ-Information der Klasse im Spiel) und wandelt das Paket-Objekt selbst um. Diese Pakete stehen mit Empfänger `0x80` in `packets-raw.bin`. `Login` wird nie gespeichert,
+Interagieren. Dafür hängt sie sich in den Destruktor dieser Paketarten ein: Jedes gesendete Paket wird danach zerstört,
+und kurz davor wandelt die Mod es selbst um (wie empfangene Pakete). Diese Pakete stehen mit Empfänger `0x80` in `packets-raw.bin`. `Login` wird nie gespeichert,
 außer den ersten 4 Bytes (Protokollnummer), denn es enthält die Zugangsdaten des Kontos. Die Reihenfolge der
 Anmeldung leitet der Replay-Server bei Server-Aufnahmen deshalb selbst ab.
 

@@ -53,8 +53,6 @@ namespace bc::game
     // ... und 8-Byte-Zeiger in den Daten von Minecraft, die genau auf "target" zeigen
     // (z. B. Einträge in Bauplänen/vtables). Höchstens "limit" Fundstellen.
     std::vector<const void*> FindPointers(const void* target, size_t limit);
-    // ... und 4-Byte-Werte (auf 4 Byte ausgerichtet), z. B. RVAs in den Typ-Informationen (RTTI).
-    std::vector<const void*> FindDwords(uint32_t value, size_t limit);
     uintptr_t ModuleBase();
     // Für die Diagnose: Abschnitte und lesbare Bereiche von Minecraft.exe.
     std::string DescribeModule();

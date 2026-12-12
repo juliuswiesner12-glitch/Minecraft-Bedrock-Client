@@ -333,24 +333,6 @@ namespace bc::game
         return result;
     }
 
-    std::vector<const void*> FindDwords(uint32_t value, size_t limit)
-    {
-        std::vector<const void*> result;
-        for (const Range& range : DataRanges())
-        {
-            auto first = (reinterpret_cast<uintptr_t>(range.begin) + 3) & ~uintptr_t(3);
-            for (auto p = first; p + 4 <= reinterpret_cast<uintptr_t>(range.end); p += 4)
-            {
-                if (*reinterpret_cast<const uint32_t*>(p) != value)
-                    continue;
-                result.push_back(reinterpret_cast<const void*>(p));
-                if (result.size() >= limit)
-                    return result;
-            }
-        }
-        return result;
-    }
-
     std::string DescribeModule()
     {
         std::string text;
