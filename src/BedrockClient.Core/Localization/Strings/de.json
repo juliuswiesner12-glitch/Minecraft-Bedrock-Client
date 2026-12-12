@@ -195,5 +195,6 @@
   "Replays.GoodToKnow": "Gut zu wissen",
   "Replays.Tip1": "• Abspielen geht nur mit derselben Minecraft-Version, mit der aufgenommen wurde.",
   "Replays.Tip2": "• Die Aufnahme muss VOR dem Betreten der Welt gestartet werden, sonst fehlt der Anfang.",
-  "Replays.Tip3": "• Bei Problemen: Protokoll liegt unter %AppData%\\BedrockClient\\replay-test\\replay-server.log."
+  "Replays.Tip3": "• Bei Problemen: Protokoll liegt unter %AppData%\\BedrockClient\\replay-test\\replay-server.log.",
+  "Replays.Tip4": "• Fragt Windows beim ersten Start nach der Firewall für „kairo-nethernet-bridge“: bitte „Zulassen“ wählen. Fragt Minecraft beim ersten Verbinden, ob du dem Server vertraust: bestätigen (es ist dein eigener PC)."
 }

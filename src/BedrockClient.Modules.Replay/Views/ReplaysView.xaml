@@ -92,6 +92,7 @@
                     <TextBlock Style="{DynamicResource BodyText}" TextWrapping="Wrap" Text="{loc:Tr Replays.Tip1}" />
                     <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap" Text="{loc:Tr Replays.Tip2}" />
                     <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap" Text="{loc:Tr Replays.Tip3}" />
+                    <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap" Text="{loc:Tr Replays.Tip4}" />
                 </StackPanel>
             </Border>
         </StackPanel>

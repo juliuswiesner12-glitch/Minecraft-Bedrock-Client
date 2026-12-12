@@ -99,6 +99,8 @@ BedrockClient.sln
 │       ├── replay/                    Replay Mod (im Aufbau): zurzeit Replay-Test 1, die Paket-Diagnose
 │       └── ui/                        Mod-Menü mit Seitenleiste, Bedienelemente, Design, Sprache (Lang.h)
 │
+├── tools/nethernet-bridge/            Kleines Go-Programm: übersetzt NetherNet (Minecraft ab 1.26.60) ↔ RakNet
+│
 ├── assets/brand/                      Kairo-Logo als SVG/PNG und Skript, das daraus das App-Icon erzeugt
 ├── website/                           Entwurf der Website (statisch, siehe website/README.md)
 │
@@ -400,7 +402,8 @@ Test 1 an Minecraft ab. Ablauf:
 
 1. Der Kairo Client startet einen kleinen Server auf `127.0.0.1` (Port 19140, sonst ein freier). Er ist
    nur vom eigenen PC aus erreichbar.
-2. Er öffnet `minecraft://connect/?serverUrl=127.0.0.1&serverPort=…`; Minecraft verbindet sich.
+2. Er öffnet `minecraft://connect/?serverUrl=127.0.0.1&serverPort=…`; Minecraft verbindet sich
+   (oder man fügt den Server im Spiel von Hand hinzu: `127.0.0.1`, Port wie angezeigt).
 3. Der Server spielt die Pakete ab, die das Spiel damals **empfangen** hat, mit den Zeitabständen der Aufnahme.
 
 Aufbau (`src/BedrockClient.Replay`, ohne WPF, mit Unit-Tests in `tests/BedrockClient.Replay.Tests`):
@@ -419,8 +422,31 @@ Aufbau (`src/BedrockClient.Replay`, ohne WPF, mit Unit-Tests in `tests/BedrockCl
   inklusive Warnungen, wenn es ein Paket nicht lesen kann (`PacketViolationWarning`).
 - Protokoll: `%AppData%\BedrockClient\replay-test\replay-server.log`.
 
+**Warum eine NetherNet-Brücke?** Seit 1.26.60 verbindet sich Minecraft für Windows mit eigenen Servern nicht
+mehr über RakNet (UDP), sondern über **NetherNet**: Es fragt zuerst per HTTP (`GET /v1/join`, dann
+`POST /v1/join/…` mit einem WebRTC-Angebot) auf demselben Port an und schickt die Spieldaten danach über
+WebRTC-Datenkanäle. Ein reiner RakNet-Server bekommt vom Spiel gar nichts (Fehler "Terracotta").
+
+Deshalb startet der Kairo Client zusammen mit dem Server `tools/kairo-nethernet-bridge.exe`
+(Quelltext in `tools/nethernet-bridge`, Go, nutzt die MIT-Bibliotheken go-nethernet von df-mc und pion/webrtc):
+
+- Sie wartet auf `127.0.0.1:<Port>` (TCP/HTTP) auf Minecraft und baut die WebRTC-Verbindung auf.
+- Für jedes verbundene Spiel öffnet sie eine RakNet-Verbindung zum Replay-Server (`127.0.0.1:<Port>`, UDP)
+  und reicht die Batches durch. NetherNet-Batches haben kein `0xFE` am Anfang: Die Brücke ergänzt es
+  bzw. entfernt es.
+- Ihr Schlüssel (`replay-test\nethernet-identity.pem`) bleibt gleich, damit Minecraft dem Server nach
+  dem ersten Mal weiter vertraut.
+- Ihre Meldungen stehen mit `[NetherNet]` im Protokoll des Replay-Servers.
+- Bauen: Go installieren, dann in `tools/nethernet-bridge`
+  `GOOS=windows GOARCH=amd64 go build -trimpath -o bin/kairo-nethernet-bridge.exe .`
+  Die App kopiert die Datei beim Bauen nach `tools/`. Die GitHub-Action macht das automatisch.
+
+Beim ersten Start fragt Windows evtl., ob die Brücke ins Netzwerk darf: **Zulassen** wählen
+(Abbrechen kann eine Sperr-Regel anlegen). Minecraft fragt evtl., ob man dem Server vertraut: bestätigen.
+
 Geprüft wurde der Server zusätzlich mit dem quelloffenen Minecraft-Client von gophertunnel (Protokoll 2259 =
-1.26.70): Er verbindet sich, meldet sich an und liest alle Pakete einer echten Einzelspieler-Aufnahme ohne Fehler.
+1.26.70): Er verbindet sich, meldet sich an und liest alle Pakete einer echten Einzelspieler-Aufnahme ohne Fehler –
+direkt über RakNet und auch über NetherNet durch die Brücke.
 
 #### Fair Play
 

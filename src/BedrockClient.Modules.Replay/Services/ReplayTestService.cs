@@ -30,6 +30,7 @@ public sealed class ReplayTestService : IDisposable
     private readonly LinkedList<string> _log = new();
     private readonly Stopwatch _sinceStart = new();
     private ReplayServer? _server;
+    private NetherNetBridge? _bridge;
     private StreamWriter? _logFile;
 
     public ReplayTestService(IAppPaths paths)
@@ -91,6 +92,7 @@ public sealed class ReplayTestService : IDisposable
         server.Log += AddLog;
         server.Start();
         _server = server;
+        StartBridge(server.Port);
         AddLog($"Verbinden mit: {server.ConnectUri}");
     }
 
@@ -113,6 +115,8 @@ public sealed class ReplayTestService : IDisposable
             return;
         }
         _server = null;
+        _bridge?.Dispose();
+        _bridge = null;
         server.Stop();
         server.Log -= AddLog;
         AddLog("Replay-Server beendet.");
@@ -120,6 +124,27 @@ public sealed class ReplayTestService : IDisposable
         {
             _logFile?.Dispose();
             _logFile = null;
+        }
+    }
+
+    /// <summary>
+    /// Startet die NetherNet-Brücke auf demselben Port (TCP). Ohne sie kann sich Minecraft ab 1.26.60
+    /// nicht verbinden; ältere Versionen sprechen den Replay-Server direkt per RakNet an.
+    /// </summary>
+    private void StartBridge(int port)
+    {
+        if (NetherNetBridge.Find() is not { } executable)
+        {
+            AddLog($"WARNUNG: NetherNet-Brücke fehlt ({NetherNetBridge.ExpectedPath}). Minecraft ab 1.26.60 kann sich so nicht verbinden.");
+            return;
+        }
+        try
+        {
+            _bridge = NetherNetBridge.Start(executable, port, Path.Combine(TestFolder, "nethernet-identity.pem"), AddLog);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            AddLog($"NetherNet-Brücke ließ sich nicht starten: {ex.Message}");
         }
     }
 

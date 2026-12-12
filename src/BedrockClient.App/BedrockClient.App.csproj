@@ -50,4 +50,16 @@
   <ItemGroup Condition="Exists('$(ModDllPath)')">
     <None Include="$(ModDllPath)" Link="mods\BedrockClient.Mods.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!--
+    NetherNet-Brücke für die Replay Mod (Go, Ordner "tools/nethernet-bridge") in den Unterordner "tools" kopieren –
+    falls sie schon gebaut wurde (siehe README, Abschnitt "Replay Mod"). Fehlt sie, baut die App trotzdem;
+    das Replay-Protokoll nennt dann den Grund, warum sich Minecraft ab 1.26.60 nicht verbinden kann.
+  -->
+  <PropertyGroup>
+    <NetherNetBridgePath>$(MSBuildThisFileDirectory)..\..\tools\nethernet-bridge\bin\kairo-nethernet-bridge.exe</NetherNetBridgePath>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(NetherNetBridgePath)')">
+    <None Include="$(NetherNetBridgePath)" Link="tools\kairo-nethernet-bridge.exe" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
