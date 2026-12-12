@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Build-Ordner der C++-Mod-DLL (CMake)
+native/build/

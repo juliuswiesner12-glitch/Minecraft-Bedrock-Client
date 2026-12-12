@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    # WPF braucht Windows zum Ausführen; gebaut und getestet wird daher auf einem Windows-Runner.
+    # WPF und die Mod-DLL brauchen Windows; gebaut und getestet wird daher auf einem Windows-Runner.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,6 +15,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+
+      # Zuerst die C++-Mod-DLL, damit die App sie beim Bauen in ihren Ordner "mods" kopiert.
+      - name: Mod-DLL konfigurieren
+        run: cmake -S native -B native/build -A x64
+
+      - name: Mod-DLL bauen
+        run: cmake --build native/build --config Release
 
       - name: Restore
         run: dotnet restore BedrockClient.sln
@@ -24,3 +31,11 @@ jobs:
 
       - name: Test
         run: dotnet test BedrockClient.sln --configuration Release --no-build --verbosity normal
+
+      # Fertige App (inkl. mods\BedrockClient.Mods.dll) zum Herunterladen unter "Actions" → Lauf → "Artifacts".
+      - name: App hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockClient
+          path: src/BedrockClient.App/bin/Release/net10.0-windows/
+          if-no-files-found: error
