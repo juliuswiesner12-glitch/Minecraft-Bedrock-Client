@@ -72,13 +72,28 @@ namespace bc::input
             }
         }
 
-        void SetMenuOpen(bool open)
+        // Was Minecraft mit der Maus macht (für IsMouseCapturedByGame).
+        std::atomic<long long> g_lastGameCenterCursor{0}; // Zeitpunkt des letzten SetCursorPos
+        std::atomic<bool> g_gameClipsCursor{false};        // letzter ClipCursor mit Rechteck?
+
+        long long NowMs()
         {
-            State().menuOpen = open;
-            OnMenuToggled(open);
-            if (!open)
-                State().saveRequested = true; // Beim Schließen alles speichern.
+            return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
         }
+
+        bool InsideMenuButton(LPARAM lParam)
+        {
+            auto& state = State();
+            if (!state.menuButtonVisible)
+                return false;
+            const int x = static_cast<short>(LOWORD(lParam));
+            const int y = static_cast<short>(HIWORD(lParam));
+            return x >= state.menuButtonLeft && x < state.menuButtonRight && y >= state.menuButtonTop &&
+                   y < state.menuButtonBottom;
+        }
+
+        // true, solange der Klick auf den Mods-Button noch nicht losgelassen wurde.
+        bool g_swallowNextLeftUp = false;
 
         // ------------------------------------------------------------------
         // Fenster-Nachrichten von Minecraft.
@@ -117,6 +132,19 @@ namespace bc::input
                     SetMenuOpen(false);
                     return 0;
                 }
+            }
+
+            // Klick auf den Button "Mods" im Start-/Pause-Menü.
+            if (!state.menuOpen && message == WM_LBUTTONDOWN && InsideMenuButton(lParam))
+            {
+                g_swallowNextLeftUp = true;
+                SetMenuOpen(true);
+                return 0;
+            }
+            if (message == WM_LBUTTONUP && g_swallowNextLeftUp)
+            {
+                g_swallowNextLeftUp = false;
+                return 0;
             }
 
             if (state.menuOpen)
@@ -198,11 +226,13 @@ namespace bc::input
         // ------------------------------------------------------------------
         BOOL WINAPI HookedClipCursor(const RECT* rect)
         {
+            g_gameClipsCursor = rect != nullptr;
             return g_originalClipCursor(State().menuOpen ? nullptr : rect);
         }
 
         BOOL WINAPI HookedSetCursorPos(int x, int y)
         {
+            g_lastGameCenterCursor = NowMs();
             if (State().menuOpen)
                 return TRUE;
             return g_originalSetCursorPos(x, y);
@@ -266,6 +296,19 @@ namespace bc::input
     bool IsKeyDown(int virtualKey)
     {
         return IsGameFocused() && (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
+    }
+
+    void SetMenuOpen(bool open)
+    {
+        State().menuOpen = open;
+        OnMenuToggled(open);
+        if (!open)
+            State().saveRequested = true; // Beim Schließen alles speichern.
+    }
+
+    bool IsMouseCapturedByGame()
+    {
+        return g_gameClipsCursor.load() || NowMs() - g_lastGameCenterCursor.load() < 300;
     }
 
     int ClicksPerSecond(MouseButton button)

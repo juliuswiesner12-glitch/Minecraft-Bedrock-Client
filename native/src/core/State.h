@@ -21,6 +21,14 @@ namespace bc
         // true, solange die Zoom-Taste gehalten wird. Dann gehört das Mausrad dem Zoom.
         std::atomic<bool> zoomActive{false};
 
+        // Button "Mods" im Start-/Pause-Menü (siehe mods/MenuButton.h). Der Zeichen-Thread
+        // setzt Sichtbarkeit und Position (Fensterkoordinaten), der Fenster-Hook prüft Klicks.
+        std::atomic<bool> menuButtonVisible{false};
+        std::atomic<int> menuButtonLeft{0};
+        std::atomic<int> menuButtonTop{0};
+        std::atomic<int> menuButtonRight{0};
+        std::atomic<int> menuButtonBottom{0};
+
         // Wird gesetzt, wenn sich etwas geändert hat, das gespeichert werden soll.
         std::atomic<bool> saveRequested{false};
     };
