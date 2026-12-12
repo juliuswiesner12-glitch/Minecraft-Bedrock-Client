@@ -66,6 +66,7 @@ public sealed class ReplayServer : IDisposable
     private ReplaySession? _session;
 
     private ReplayServerStatus _status;
+    private readonly HashSet<string> _pingedFrom = new();
 
     public ReplayServer(ReplayScript script, ReplayServerOptions? options = null)
     {
@@ -231,6 +232,11 @@ public sealed class ReplayServer : IDisposable
             case RakNetIds.UnconnectedPingOpenConnections:
                 {
                     var pingTime = reader.I64BE();
+                    if (_pingedFrom.Add(from.ToString()))
+                    {
+                        // Nur einmal pro Absender: zeigt, dass Minecraft den Server überhaupt erreicht (Serverliste).
+                        Write($"Serverliste: Minecraft fragt nach dem Server ({from}). Der Server ist also erreichbar.");
+                    }
                     var pong = new ByteWriter(128);
                     pong.U8(RakNetIds.UnconnectedPong);
                     pong.I64BE(pingTime);
