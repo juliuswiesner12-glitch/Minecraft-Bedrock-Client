@@ -2,6 +2,7 @@ using BedrockClient.Core.Modules;
 using BedrockClient.Modules.Account;
 using BedrockClient.Modules.Dashboard;
 using BedrockClient.Modules.Launcher;
+using BedrockClient.Modules.Replay;
 using BedrockClient.Modules.Settings;
 using BedrockClient.Modules.Statistics;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,7 @@ internal static class ModuleCatalog
     {
         services.AddModule<DashboardModule>();
         services.AddModule<LauncherModule>();
+        services.AddModule<ReplayModule>();
         services.AddModule<StatisticsModule>(); // Premium-Beispiel
         services.AddModule<AccountModule>();
         services.AddModule<SettingsModule>();

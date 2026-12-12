@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Replay: alles rund ums Abspielen von Aufnahmen, OHNE Abhängigkeit zu WPF.
+    Herzstück ist ein kleiner eigener Minecraft-Server (RakNet über UDP), der eine Aufnahme
+    an das Spiel "zurückspielt". Dadurch lässt sich alles hier mit normalen Unit-Tests prüfen.
+    Siehe Abschnitt "Replay Mod" in der README.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>BedrockClient.Replay</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BedrockClient.Replay.Tests" />
+  </ItemGroup>
+</Project>

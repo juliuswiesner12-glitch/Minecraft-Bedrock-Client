@@ -1,0 +1,146 @@
+using BedrockClient.Replay.Capture;
+using BedrockClient.Replay.Protocol.Bedrock;
+
+namespace BedrockClient.Replay.Playback;
+
+/// <summary>Ein Paket, das der Replay-Server an das Spiel schicken wird.</summary>
+/// <param name="TimeMs">Zeitpunkt in der Aufnahme.</param>
+/// <param name="Packet">Das Paket.</param>
+/// <param name="RequiredGates">
+/// Wie oft das Spiel jede "Warte-Nachricht" (siehe <see cref="ReplayScript.GateIds"/>) schon geschickt haben muss,
+/// bevor dieses Paket raus darf. Gleiche Reihenfolge wie <see cref="ReplayScript.GateIds"/>.
+/// </param>
+public sealed record ScriptEntry(uint TimeMs, GamePacket Packet, int[] RequiredGates);
+
+/// <summary>
+/// Das "Drehbuch" fürs Abspielen: welche Pakete in welcher Reihenfolge, wann und worauf sie warten müssen.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Idee: In der Aufnahme steht nicht nur, was das Spiel empfangen hat, sondern auch, was es gesendet hat.
+/// Daraus lesen wir ab, worauf der Server damals gewartet hat. Beispiel: "NetworkSettings" kam erst, nachdem das
+/// Spiel "RequestNetworkSettings" geschickt hatte. Beim Abspielen halten wir dieselbe Reihenfolge ein: Ein Paket
+/// geht erst raus, wenn das Spiel die gleichen Warte-Nachrichten geschickt hat wie damals.
+/// </para>
+/// <para>
+/// Warte-Nachrichten sind nur die Schritte der Anmeldung, die ein Server zwingend abwarten muss:
+/// RequestNetworkSettings, Login, ResourcePackClientResponse und RequestChunkRadius.
+/// </para>
+/// </remarks>
+public sealed class ReplayScript
+{
+    /// <summary>Nachrichten des Spiels, auf die der Server wartet (Reihenfolge = Index in <see cref="ScriptEntry.RequiredGates"/>).</summary>
+    public static readonly IReadOnlyList<int> GateIds =
+    [
+        PacketIds.RequestNetworkSettings,
+        PacketIds.Login,
+        PacketIds.ResourcePackClientResponse,
+        PacketIds.RequestChunkRadius,
+    ];
+
+    /// <summary>
+    /// Pakete aus der Aufnahme, die wir NICHT abspielen, weil sie die Wiedergabe kaputt machen würden:
+    /// 3 = ServerToClientHandshake (würde Verschlüsselung mit dem echten Server verlangen),
+    /// 5 = Disconnect (würde das Spiel rauswerfen), 85 = Transfer (würde auf einen anderen Server wechseln).
+    /// </summary>
+    public static readonly IReadOnlySet<int> SkippedIds = new HashSet<int> { 3, PacketIds.Disconnect, 85 };
+
+    /// <summary>Index von RequestChunkRadius in <see cref="GateIds"/>.</summary>
+    private const int ChunkRadiusGate = 3;
+
+    private ReplayScript(IReadOnlyList<ScriptEntry> entries, int? protocolVersion, int skipped)
+    {
+        Entries = entries;
+        ProtocolVersion = protocolVersion;
+        SkippedPackets = skipped;
+    }
+
+    public IReadOnlyList<ScriptEntry> Entries { get; }
+
+    /// <summary>Protokollnummer des aufgenommenen Spiels (für die Serverliste). <c>null</c>, wenn unbekannt.</summary>
+    public int? ProtocolVersion { get; }
+
+    /// <summary>Wie viele Pakete wegen <see cref="SkippedIds"/> ausgelassen wurden.</summary>
+    public int SkippedPackets { get; }
+
+    /// <summary>Länge der Wiedergabe (vom ersten bis zum letzten Paket ans Spiel).</summary>
+    public TimeSpan Duration => Entries.Count == 0
+        ? TimeSpan.Zero
+        : TimeSpan.FromMilliseconds(Entries[^1].TimeMs - Entries[0].TimeMs);
+
+    /// <summary>Baut das Drehbuch aus einer Roh-Aufnahme.</summary>
+    /// <exception cref="InvalidDataException">Die Aufnahme lässt sich so nicht abspielen (mit verständlicher Begründung).</exception>
+    public static ReplayScript FromCapture(RawCapture capture)
+    {
+        if (capture.ClientReceiver is not { } client)
+        {
+            throw new InvalidDataException("In der Aufnahme sind keine Pakete, die das Spiel empfangen hat.");
+        }
+
+        var gateCounts = new int[GateIds.Count];
+        var entries = new List<ScriptEntry>();
+        var skipped = 0;
+        foreach (var packet in capture.Packets)
+        {
+            if (packet.Receiver != client)
+            {
+                var gate = IndexOfGate(packet.Id);
+                if (gate >= 0)
+                {
+                    gateCounts[gate]++;
+                }
+                continue;
+            }
+            if (SkippedIds.Contains(packet.Id))
+            {
+                skipped++;
+                continue;
+            }
+            var required = (int[])gateCounts.Clone();
+            if (packet.Id != PacketIds.ChunkRadiusUpdated)
+            {
+                // RequestChunkRadius ist eine Frage, auf die nur ChunkRadiusUpdated antwortet. Alles andere
+                // darf vorher raus (manche Spiele fragen erst, nachdem sie weitere Pakete bekommen haben).
+                required[ChunkRadiusGate] = 0;
+            }
+            entries.Add(new ScriptEntry(packet.TimeMs, new GamePacket(packet.Id, packet.Body), required));
+        }
+
+        var networkSettings = entries.FindIndex(e => e.Packet.Id == PacketIds.NetworkSettings);
+        var startGame = entries.FindIndex(e => e.Packet.Id == PacketIds.StartGame);
+        if (startGame < 0)
+        {
+            throw new InvalidDataException(
+                "Die Aufnahme enthält kein \"StartGame\". Sie muss VOR dem Betreten der Welt bzw. des Servers gestartet werden.");
+        }
+        if (networkSettings < 0 || networkSettings > startGame || entries[networkSettings].Packet.Body.Length < 4)
+        {
+            throw new InvalidDataException(
+                "Die Aufnahme beginnt nicht bei der Anmeldung (\"NetworkSettings\" fehlt). Bitte vor dem Betreten der Welt starten.");
+        }
+
+        // Unser Server komprimiert nur mit "Flate". Falls damals Snappy ausgehandelt wurde, stellen wir um.
+        var settings = entries[networkSettings];
+        var body = settings.Packet.Body.ToArray();
+        if (body[2] != 0 || body[3] != 0)
+        {
+            body[2] = 0;
+            body[3] = 0;
+            entries[networkSettings] = settings with { Packet = settings.Packet with { Body = body } };
+        }
+
+        return new ReplayScript(entries, capture.ProtocolVersion, skipped);
+    }
+
+    internal static int IndexOfGate(int packetId)
+    {
+        for (var i = 0; i < GateIds.Count; i++)
+        {
+            if (GateIds[i] == packetId)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+}

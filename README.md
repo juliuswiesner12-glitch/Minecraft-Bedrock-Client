@@ -82,6 +82,8 @@ BedrockClient.sln
 │   ├── BedrockClient.Modules.Statistics/  Modul: Beispiel für ein Premium-Modul (Platzhalter)
 │   ├── BedrockClient.Modules.Account/     Modul: Anmelden, Registrieren, Profil, Pakete, Hinweis "gesperrt"
 │   ├── BedrockClient.Modules.Launcher/    Modul "Spielen": Minecraft starten, Mod-DLL laden (Windows-Teil)
+│   ├── BedrockClient.Modules.Replay/      Modul "Replays": Replay-Test 2 starten (Oberfläche)
+│   ├── BedrockClient.Replay/              Replay-Server ohne WPF: RakNet, Minecraft-Batches, Abspielen – testbar
 │   └── BedrockClient.Modules.Settings/    Modul: Einstellungen
 │
 ├── native/                            Mod-DLL in C++ (läuft IM Minecraft-Prozess)
@@ -392,6 +394,33 @@ Den vollständigen Plan mit Risiken gibt es als eigenes Dokument im Projekt.
   (die ersten 15 Minuten bzw. 300 MB als Rohdaten zum Auswerten).
 - Die Hooks **lesen nur**: Jedes Paket geht unverändert an Minecraft weiter. Passt der Aufbau nicht zur
   Minecraft-Version, werden keine Hooks gesetzt und das Menü nennt den Grund.
+
+**Replay-Test 2: Mini-Replay-Server** (Kairo Client → Seite *Replays*). Spielt eine `packets-raw.bin` aus
+Test 1 an Minecraft ab. Ablauf:
+
+1. Der Kairo Client startet einen kleinen Server auf `127.0.0.1` (Port 19140, sonst ein freier). Er ist
+   nur vom eigenen PC aus erreichbar.
+2. Er öffnet `minecraft://connect/?serverUrl=127.0.0.1&serverPort=…`; Minecraft verbindet sich.
+3. Der Server spielt die Pakete ab, die das Spiel damals **empfangen** hat, mit den Zeitabständen der Aufnahme.
+
+Aufbau (`src/BedrockClient.Replay`, ohne WPF, mit Unit-Tests in `tests/BedrockClient.Replay.Tests`):
+
+- `Protocol/RakNet/`: das Netzwerkprotokoll unter Minecraft (UDP). Verbindungsaufbau, Bestätigungen (ACK/NACK),
+  Nachsenden verlorener Datagramme, Teilen großer Nachrichten, Reihenfolge. Senderate über ein Fenster,
+  damit die vielen Megabyte Chunks am Anfang das Spiel nicht überfluten.
+- `Protocol/Bedrock/GameBatch.cs`: Minecraft-"Batches" (`0xFE`, Kompression "Flate"). Keine Verschlüsselung:
+  Der Server schickt nie `ServerToClientHandshake`, die Verbindung bleibt deshalb unverschlüsselt.
+- `Capture/RawCapture.cs`: liest `packets-raw.bin` und erkennt, welcher Empfänger das Spiel ist.
+- `Playback/ReplayScript.cs`: das "Drehbuch". Aus den Paketen, die das Spiel damals **gesendet** hat, liest es ab,
+  worauf der Server gewartet hat (RequestNetworkSettings, Login, ResourcePackClientResponse,
+  RequestChunkRadius). Beim Abspielen gilt dieselbe Reihenfolge. Pakete, die die Wiedergabe stören würden
+  (Verschlüsselung, Disconnect, Transfer), werden ausgelassen.
+- `Playback/ReplaySession.cs`: sendet zur richtigen Zeit und protokolliert, was das Spiel schickt –
+  inklusive Warnungen, wenn es ein Paket nicht lesen kann (`PacketViolationWarning`).
+- Protokoll: `%AppData%\BedrockClient\replay-test\replay-server.log`.
+
+Geprüft wurde der Server zusätzlich mit dem quelloffenen Minecraft-Client von gophertunnel (Protokoll 2259 =
+1.26.70): Er verbindet sich, meldet sich an und liest alle Pakete einer echten Einzelspieler-Aufnahme ohne Fehler.
 
 #### Fair Play
 

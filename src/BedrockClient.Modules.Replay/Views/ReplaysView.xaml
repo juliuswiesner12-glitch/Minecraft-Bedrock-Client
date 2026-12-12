@@ -1,0 +1,99 @@
+<UserControl x:Class="BedrockClient.Modules.Replay.Views.ReplaysView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:BedrockClient.Modules.Replay.ViewModels"
+             xmlns:conv="clr-namespace:BedrockClient.UI.Converters;assembly=BedrockClient.UI"
+             xmlns:loc="clr-namespace:BedrockClient.UI.Localization;assembly=BedrockClient.UI"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:ReplaysViewModel}"
+             d:DesignWidth="900" d:DesignHeight="700">
+
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="40,32,40,40" MaxWidth="900" HorizontalAlignment="Left">
+
+            <TextBlock Text="{loc:Tr Replays.Title}" Style="{DynamicResource PageTitleText}" />
+            <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap"
+                       Text="{loc:Tr Replays.Subtitle}" />
+
+            <!-- ================= Replay-Test 2 ================= -->
+            <TextBlock Margin="0,28,0,12" Text="{loc:Tr Replays.Test2.Title}" Style="{DynamicResource SectionTitleText}" />
+            <Border Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{DynamicResource BodyText}" TextWrapping="Wrap"
+                               Text="{loc:Tr Replays.Test2.Description}" />
+
+                    <!-- Aufnahme wählen -->
+                    <TextBlock Margin="0,16,0,6" Text="{loc:Tr Replays.Test2.File}" Style="{DynamicResource BaseText}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Text="{Binding CapturePath, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                        <Button Grid.Column="1" Margin="8,0,0,0" Style="{DynamicResource SecondaryButton}"
+                                Content="{loc:Tr Replays.Test2.Browse}" Command="{Binding BrowseCommand}" />
+                    </Grid>
+                    <TextBlock Margin="0,6,0,0" Text="{Binding CaptureInfo}" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <!-- Knöpfe -->
+                    <WrapPanel Margin="0,16,0,0">
+                        <Button Style="{DynamicResource PrimaryButton}" Padding="20,10" Command="{Binding StartCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE768;" Style="{DynamicResource IconText}"
+                                           Foreground="{DynamicResource AccentForegroundBrush}" />
+                                <TextBlock Margin="8,0,0,0" Text="{loc:Tr Replays.Test2.Start}" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                        <Button Margin="8,0,0,0" Style="{DynamicResource SecondaryButton}"
+                                Content="{loc:Tr Replays.Test2.Reconnect}" Command="{Binding OpenInMinecraftCommand}" />
+                        <Button Margin="8,0,0,0" Style="{DynamicResource SecondaryButton}"
+                                Content="{loc:Tr Replays.Test2.Stop}" Command="{Binding StopCommand}" />
+                        <Button Margin="8,0,0,0" Style="{DynamicResource SecondaryButton}"
+                                Content="{loc:Tr Replays.Test2.OpenFolder}" Command="{Binding OpenFolderCommand}" />
+                    </WrapPanel>
+
+                    <!-- Status -->
+                    <TextBlock Margin="0,16,0,0" Text="{Binding StatusText}" Style="{DynamicResource BaseText}" TextWrapping="Wrap" />
+                    <ProgressBar Margin="0,8,0,0" Height="6" Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" />
+                    <TextBlock Margin="0,8,0,0" Style="{DynamicResource CaptionText}" TextWrapping="Wrap"
+                               Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+                        <Run Text="{loc:Tr Replays.Test2.Address}" /><Run Text="{Binding Address, Mode=OneWay}" />
+                    </TextBlock>
+
+                    <!-- Protokoll -->
+                    <TextBlock Margin="0,16,0,6" Text="{loc:Tr Replays.Test2.Log}" Style="{DynamicResource BaseText}" />
+                    <TextBox Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True" Height="220"
+                             FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                             TextChanged="OnLogTextChanged" />
+                </StackPanel>
+            </Border>
+
+            <!-- ================= Hinweise ================= -->
+            <TextBlock Margin="0,28,0,12" Text="{loc:Tr Replays.GoodToKnow}" Style="{DynamicResource SectionTitleText}" />
+            <Border Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <TextBlock Style="{DynamicResource BodyText}" TextWrapping="Wrap" Text="{loc:Tr Replays.Tip1}" />
+                    <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap" Text="{loc:Tr Replays.Tip2}" />
+                    <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap" Text="{loc:Tr Replays.Tip3}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

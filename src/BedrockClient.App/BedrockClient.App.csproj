@@ -36,6 +36,7 @@
     <ProjectReference Include="..\BedrockClient.Modules.Account\BedrockClient.Modules.Account.csproj" />
     <ProjectReference Include="..\BedrockClient.Modules.Statistics\BedrockClient.Modules.Statistics.csproj" />
     <ProjectReference Include="..\BedrockClient.Modules.Launcher\BedrockClient.Modules.Launcher.csproj" />
+    <ProjectReference Include="..\BedrockClient.Modules.Replay\BedrockClient.Modules.Replay.csproj" />
   </ItemGroup>
 
   <!--
