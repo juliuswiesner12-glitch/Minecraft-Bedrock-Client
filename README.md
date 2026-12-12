@@ -469,6 +469,19 @@ wandelt Minecraft gesendete Pakete um, und die Mod wandelt sie in dem Moment sel
 außer den ersten 4 Bytes (Protokollnummer), denn es enthält die Zugangsdaten des Kontos. Die Reihenfolge der
 Anmeldung leitet der Replay-Server bei Server-Aufnahmen deshalb selbst ab.
 
+**Replay-Schritt 4: Wiedergabe steuern** (Kairo Client → Seite *Replays*, unter dem Fortschrittsbalken):
+Pause/Weiter, Langsamer/Schneller (0,25× bis 8×), ±10 Sekunden und ein Schieberegler für die Stelle.
+
+- `ReplaySession` hat eine eigene Uhr für die Aufnahme. Sie läuft in der Welt mit `Speed` und steht bei `Paused`.
+  Die Anmeldung läuft immer 1:1 durch, sonst bricht Minecraft sie ab.
+- Vorspulen: alle Pakete bis zur Zielstelle gehen sofort raus (`SeekForward`), danach läuft die Uhr normal weiter.
+- Zurückspulen geht nicht direkt, denn Minecraft kann Gesendetes nicht "vergessen". Der Server schickt deshalb ein
+  `Transfer`-Paket an sich selbst: Minecraft verbindet sich neu, und die neue Verbindung spult bis zur Stelle vor.
+  Klappt der Transfer nicht, merkt sich der Server die Stelle für das nächste Verbinden ("Erneut verbinden").
+- Pause und Geschwindigkeit bleiben beim Neuverbinden erhalten.
+- Die Oberfläche ruft `ReplayServer.SetPaused/SetSpeed/Seek/SeekBy` auf. Die Befehle landen in einer Warteschlange,
+  die der Server-Thread abarbeitet, damit Verbindung und Sitzung weiter ohne Sperren auskommen.
+
 #### Fair Play
 
 Die Mods sind rein visuell bzw. Komfort, wie bei Onix/Flarial. **Nicht** enthalten und auch nicht geplant:

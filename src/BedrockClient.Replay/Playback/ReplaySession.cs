@@ -44,8 +44,10 @@ internal sealed class ReplaySession
     private readonly Dictionary<int, int> _receivedCounts = new();
 
     private int _next;
-    private long? _offsetMs;
+    private long? _clockMs;      // aktuelle Stelle in der Aufnahme (Zeitachse von ScriptEntry.TimeMs)
+    private long? _lastTickMs;   // "now" beim letzten Tick
     private long? _waitingSinceMs;
+    private long _fastForwardUntilMs = long.MinValue; // bis hierher ohne Wartezeit senden (Spulen)
     private bool _compression;
     private int _compressionThreshold = 1;
 
@@ -62,9 +64,82 @@ internal sealed class ReplaySession
     public int SentPackets => _next;
 
     /// <summary>Aktuelle Stelle der Wiedergabe (Zeit des zuletzt gesendeten Pakets ab Beginn).</summary>
-    public TimeSpan Position => _next == 0
-        ? TimeSpan.Zero
-        : TimeSpan.FromMilliseconds(_script.Entries[_next - 1].TimeMs - _script.Entries[0].TimeMs);
+    /// <remarks>In der Welt zählt die Uhr der Wiedergabe mit, damit die Anzeige auch in ruhigen Stellen weiterläuft.</remarks>
+    public TimeSpan Position
+    {
+        get
+        {
+            if (_next == 0)
+            {
+                return TimeSpan.Zero;
+            }
+            var ms = LastSentTimeMs;
+            if (Phase != ReplayPhase.LoggingIn && _clockMs is { } clock)
+            {
+                ms = Math.Clamp(clock, ms, _script.Entries[^1].TimeMs);
+            }
+            return TimeSpan.FromMilliseconds(ms - _script.Entries[0].TimeMs);
+        }
+    }
+
+    /// <summary>
+    /// Pausiert? Gilt erst, wenn die Welt läuft (die Anmeldung läuft immer durch, sonst bräche das Spiel ab).
+    /// </summary>
+    public bool Paused { get; set; }
+
+    /// <summary>Abspielgeschwindigkeit (1 = wie aufgenommen). Gilt wie <see cref="Paused"/> erst in der Welt.</summary>
+    public double Speed
+    {
+        get => _speed;
+        set => _speed = Math.Clamp(value, MinSpeed, MaxSpeed);
+    }
+
+    public const double MinSpeed = 0.1;
+    public const double MaxSpeed = 16;
+    private double _speed = 1;
+
+    /// <summary>
+    /// Springt vorwärts zu einer Stelle (Zeit ab Beginn der Aufnahme): Alles bis dahin geht sofort raus.
+    /// Rückwärts geht das nicht (Gesendetes lässt sich nicht zurücknehmen); dann <c>false</c>, und der
+    /// <see cref="ReplayServer"/> lässt das Spiel neu verbinden (<see cref="TransferPacket"/>).
+    /// </summary>
+    public bool SeekForward(TimeSpan target)
+    {
+        if (_script.Entries.Count == 0)
+        {
+            return true;
+        }
+        var targetMs = _script.Entries[0].TimeMs + (long)target.TotalMilliseconds;
+        if (targetMs < LastSentTimeMs)
+        {
+            return false;
+        }
+        _fastForwardUntilMs = Math.Max(_fastForwardUntilMs, targetMs);
+        if (_clockMs is not null && Phase != ReplayPhase.LoggingIn)
+        {
+            // Auch ein kleiner Sprung zurück innerhalb einer ruhigen Stelle (noch nichts Neues gesendet) geht so.
+            _clockMs = targetMs;
+        }
+        return true;
+    }
+
+    /// <summary>Zeit (Achse von <see cref="ScriptEntry.TimeMs"/>) des zuletzt gesendeten Pakets.</summary>
+    private long LastSentTimeMs => _next == 0 ? long.MinValue : _script.Entries[_next - 1].TimeMs;
+
+    /// <summary>"Transfer": schickt das Spiel zu einem Server, hier zu uns selbst (neu verbinden).</summary>
+    public static GamePacket TransferPacket(int port)
+    {
+        var writer = new ByteWriter(32);
+        writer.String("127.0.0.1");
+        writer.U16LE((ushort)port);
+        writer.Bool(false); // "ReloadWorld" aus: ganz normaler Serverwechsel
+        writer.Bool(false); // keine "Gathering"-Angaben
+        writer.Bool(false); // keine Anzeige-Optionen
+        return new GamePacket(85, writer.ToArray());
+    }
+
+    /// <summary>Sendet ein einzelnes Paket sofort (z. B. Transfer).</summary>
+    public void SendNow(GamePacket packet) => _send(GameBatch.Encode([packet], _compression, _compressionThreshold));
 
     /// <summary>Welche Pakete das Spiel bisher geschickt hat (Nummer → Anzahl), für das Protokoll.</summary>
     public IReadOnlyDictionary<int, int> ReceivedCounts => _receivedCounts;
@@ -102,6 +177,18 @@ internal sealed class ReplaySession
         var batch = new List<GamePacket>();
         var batchBytes = 0;
 
+        // Uhr der Aufnahme weiterdrehen. In der Welt mit Pause und Geschwindigkeit, bei der Anmeldung immer 1:1.
+        // Während auf das Spiel gewartet wird, steht sie (die Wartezeit steckt schon in der Aufnahme).
+        if (_clockMs is not null && _lastTickMs is not null && _waitingSinceMs is null)
+        {
+            var controlled = Phase != ReplayPhase.LoggingIn;
+            if (!(controlled && Paused))
+            {
+                _clockMs += (long)Math.Round((now - _lastTickMs.Value) * (controlled ? _speed : 1));
+            }
+        }
+        _lastTickMs = now;
+
         while (_next < _script.Entries.Count)
         {
             var entry = _script.Entries[_next];
@@ -116,15 +203,19 @@ internal sealed class ReplaySession
                 Array.Copy(entry.RequiredGates, _gateCounts, _gateCounts.Length);
             }
 
-            if (_waitingSinceMs is not null || _offsetMs is null)
+            if (_waitingSinceMs is not null || _clockMs is null)
             {
                 // Nach einer Wartepause (oder ganz am Anfang) die Uhr neu ausrichten: Dieses Paket ist JETZT fällig.
                 // Die Zeit, die das Spiel damals zum Antworten brauchte, steckt in der Aufnahme und wurde gerade
                 // "live" abgewartet; sie wird also nicht noch einmal draufgerechnet.
-                _offsetMs = now - entry.TimeMs;
+                _clockMs = entry.TimeMs;
                 _waitingSinceMs = null;
             }
-            if (entry.TimeMs + _offsetMs > now)
+            if (entry.TimeMs > _clockMs && entry.TimeMs > _fastForwardUntilMs)
+            {
+                break;
+            }
+            if (Phase != ReplayPhase.LoggingIn && Paused && entry.TimeMs > _fastForwardUntilMs)
             {
                 break;
             }
@@ -161,6 +252,13 @@ internal sealed class ReplaySession
         }
 
         Flush(batch, ref batchBytes);
+
+        if (_fastForwardUntilMs != long.MinValue && _clockMs < _fastForwardUntilMs
+            && (_next == _script.Entries.Count || _script.Entries[_next].TimeMs > _fastForwardUntilMs))
+        {
+            // Spulen fertig: Ab dieser Stelle läuft die Uhr normal weiter.
+            _clockMs = _fastForwardUntilMs;
+        }
 
         if (_next == _script.Entries.Count && Phase != ReplayPhase.Finished)
         {

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -33,7 +34,10 @@ public sealed record ReplayServerStatus(
     int SentPackets,
     int TotalPackets,
     long BytesSent,
-    long Resends);
+    long Resends,
+    bool Paused = false,
+    double Speed = 1,
+    TimeSpan? PendingSeek = null);
 
 /// <summary>
 /// Ein winziger Minecraft-Server nur für das eigene Spiel: Er lauscht auf 127.0.0.1 (nicht aus dem Netz erreichbar)
@@ -46,7 +50,12 @@ public sealed record ReplayServerStatus(
 /// Die Oberfläche liest nur <see cref="GetStatus"/> und bekommt Meldungen über <see cref="Log"/>.
 /// </para>
 /// <para>
-/// Es gibt immer höchstens eine Verbindung. Verbindet sich das Spiel neu, beginnt die Wiedergabe von vorn.
+/// Es gibt immer höchstens eine Verbindung. Verbindet sich das Spiel neu, beginnt die Wiedergabe von vorn
+/// (oder bei der gemerkten Spul-Stelle, siehe <see cref="Seek"/>).
+/// </para>
+/// <para>
+/// Bedienung (<see cref="SetPaused"/>, <see cref="SetSpeed"/>, <see cref="Seek"/>, <see cref="SeekBy"/>) darf aus
+/// jedem Thread kommen: Die Befehle landen in einer Warteschlange und werden im Server-Thread ausgeführt.
 /// </para>
 /// </remarks>
 public sealed class ReplayServer : IDisposable
@@ -67,6 +76,12 @@ public sealed class ReplayServer : IDisposable
 
     private ReplayServerStatus _status;
     private readonly HashSet<string> _pingedFrom = new();
+
+    // Bedienung: Befehle aus der Oberfläche, abgearbeitet im Server-Thread.
+    private readonly ConcurrentQueue<Action> _commands = new();
+    private bool _paused;
+    private double _speed = 1;
+    private TimeSpan? _pendingSeek; // Ziel fürs Zurückspulen: gilt für die nächste Verbindung
 
     public ReplayServer(ReplayScript script, ReplayServerOptions? options = null)
     {
@@ -130,6 +145,69 @@ public sealed class ReplayServer : IDisposable
         }
     }
 
+    /// <summary>Pausiert die Wiedergabe oder setzt sie fort. Gilt auch nach einem Neuverbinden.</summary>
+    public void SetPaused(bool paused) => _commands.Enqueue(() =>
+    {
+        _paused = paused;
+        if (_session is not null)
+        {
+            _session.Paused = paused;
+        }
+        Write(paused ? "Wiedergabe pausiert." : "Wiedergabe läuft weiter.");
+    });
+
+    /// <summary>Setzt die Geschwindigkeit (1 = normal, 0,1 bis 16).</summary>
+    public void SetSpeed(double speed) => _commands.Enqueue(() =>
+    {
+        _speed = Math.Clamp(speed, ReplaySession.MinSpeed, ReplaySession.MaxSpeed);
+        if (_session is not null)
+        {
+            _session.Speed = _speed;
+        }
+        Write($"Geschwindigkeit: {_speed:0.##}×");
+    });
+
+    /// <summary>Springt um <paramref name="delta"/> vor (positiv) oder zurück (negativ).</summary>
+    public void SeekBy(TimeSpan delta) => _commands.Enqueue(() =>
+        SeekNow((_pendingSeek ?? _session?.Position ?? TimeSpan.Zero) + delta));
+
+    /// <summary>
+    /// Springt zu einer Stelle (Zeit ab Beginn). Vorwärts gehen die Pakete bis dahin sofort raus.
+    /// Rückwärts geht das nicht direkt: Das Spiel wird per "Transfer" zu uns selbst neu verbunden, und die neue
+    /// Verbindung spult bis zur Stelle vor. Klappt der Transfer nicht, gilt die Stelle beim nächsten Verbinden.
+    /// </summary>
+    public void Seek(TimeSpan target) => _commands.Enqueue(() => SeekNow(target));
+
+    private void SeekNow(TimeSpan target)
+    {
+        target = TimeSpan.FromMilliseconds(Math.Clamp(target.TotalMilliseconds, 0, _script.Duration.TotalMilliseconds));
+        var session = _session;
+        if (session is null || _connection is not { IsConnected: true, IsClosed: false })
+        {
+            _pendingSeek = target;
+            Write($"Spul-Stelle {Format(target)} gemerkt: Sie gilt, sobald Minecraft verbunden ist.");
+            return;
+        }
+        if (session.Phase != ReplayPhase.LoggingIn && session.SeekForward(target))
+        {
+            _pendingSeek = null;
+            Write($"Vorgespult zu {Format(target)}.");
+            return;
+        }
+        if (session.Phase == ReplayPhase.LoggingIn)
+        {
+            // Während der Anmeldung nur merken: Die Welt wird gleich bis dahin vorgespult.
+            session.SeekForward(target);
+            _pendingSeek = null;
+            return;
+        }
+        _pendingSeek = target;
+        Write($"Zurückspulen zu {Format(target)}: Minecraft verbindet sich neu …");
+        session.SendNow(ReplaySession.TransferPacket(Port));
+    }
+
+    private static string Format(TimeSpan time) => time.ToString(time.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
+
     public void Dispose() => Stop();
 
     private static Socket Bind(int preferredPort)
@@ -181,6 +259,10 @@ public sealed class ReplayServer : IDisposable
                         }
                         HandleUdp(buffer.AsMemory(0, length).ToArray(), (IPEndPoint)from);
                     }
+                }
+                while (_commands.TryDequeue(out var command))
+                {
+                    command();
                 }
                 TickConnection();
                 PublishStatus();
@@ -315,7 +397,17 @@ public sealed class ReplayServer : IDisposable
     private void NewConnection(IPEndPoint from, int mtu)
     {
         var connection = new RakNetConnection(from, mtu, data => SendTo(data, from), Now);
-        var session = new ReplaySession(_script, message => connection.Send(message), Write);
+        var session = new ReplaySession(_script, message => connection.Send(message), Write)
+        {
+            Paused = _paused,
+            Speed = _speed,
+        };
+        if (_pendingSeek is { } seek)
+        {
+            session.SeekForward(seek);
+            _pendingSeek = null;
+            Write($"Neue Verbindung spult bis {Format(seek)} vor.");
+        }
         connection.Connected += () => Write($"Spiel verbunden (MTU {connection.Mtu}). Anmeldung läuft …");
         connection.GameMessage += message =>
         {
@@ -374,7 +466,10 @@ public sealed class ReplayServer : IDisposable
                 SentPackets: session?.SentPackets ?? 0,
                 TotalPackets: _script.Entries.Count,
                 BytesSent: connection?.BytesSent ?? _status.BytesSent,
-                Resends: connection?.Resends ?? _status.Resends);
+                Resends: connection?.Resends ?? _status.Resends,
+                Paused: _paused,
+                Speed: _speed,
+                PendingSeek: _pendingSeek);
         }
     }
 

@@ -37,6 +37,11 @@ public sealed partial class ReplaysViewModel : ObservableObject, INavigationAwar
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenInMinecraftCommand))]
+    [NotifyCanExecuteChangedFor(nameof(TogglePauseCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BackCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ForwardCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SlowerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FasterCommand))]
     public partial bool IsRunning { get; set; }
 
     [ObservableProperty]
@@ -64,6 +69,79 @@ public sealed partial class ReplaysViewModel : ObservableObject, INavigationAwar
 
     [ObservableProperty]
     public partial string LogText { get; set; } = string.Empty;
+
+    // ------------------------------------------------------------------ Bedienung der Wiedergabe
+
+    /// <summary>Stufen für "Langsamer"/"Schneller".</summary>
+    private static readonly double[] SpeedSteps = [0.25, 0.5, 1, 2, 4, 8];
+
+    /// <summary>So weit springen die Knöpfe "−10 s"/"+10 s".</summary>
+    private static readonly TimeSpan SkipStep = TimeSpan.FromSeconds(10);
+
+    [ObservableProperty]
+    public partial bool IsPaused { get; set; }
+
+    /// <summary>Aktuelle Geschwindigkeit als Text, z. B. "2×".</summary>
+    [ObservableProperty]
+    public partial string SpeedText { get; set; } = "1×";
+
+    /// <summary>Stelle in Sekunden (für den Schieberegler).</summary>
+    [ObservableProperty]
+    public partial double PositionSeconds { get; set; }
+
+    /// <summary>Länge der Aufnahme in Sekunden (Ende des Schiebereglers).</summary>
+    [ObservableProperty]
+    public partial double DurationSeconds { get; set; } = 1;
+
+    /// <summary>"0:12 / 0:50" neben dem Schieberegler.</summary>
+    [ObservableProperty]
+    public partial string TimeText { get; set; } = string.Empty;
+
+    /// <summary>Solange der Schieberegler gezogen wird, nicht von außen verstellen.</summary>
+    public bool IsDraggingPosition { get; set; }
+
+    private double _speed = 1;
+
+    [RelayCommand(CanExecute = nameof(IsRunning))]
+    private void TogglePause()
+    {
+        IsPaused = !IsPaused;
+        _service.SetPaused(IsPaused);
+    }
+
+    [RelayCommand(CanExecute = nameof(IsRunning))]
+    private void Back() => _service.SeekBy(-SkipStep);
+
+    [RelayCommand(CanExecute = nameof(IsRunning))]
+    private void Forward() => _service.SeekBy(SkipStep);
+
+    [RelayCommand(CanExecute = nameof(IsRunning))]
+    private void Slower() => ChangeSpeed(-1);
+
+    [RelayCommand(CanExecute = nameof(IsRunning))]
+    private void Faster() => ChangeSpeed(+1);
+
+    private void ChangeSpeed(int direction)
+    {
+        // Nächste Stufe in der gewünschten Richtung (auch wenn die aktuelle Geschwindigkeit keine Stufe ist).
+        var next = direction > 0
+            ? SpeedSteps.FirstOrDefault(step => step > _speed + 0.001, SpeedSteps[^1])
+            : SpeedSteps.LastOrDefault(step => step < _speed - 0.001, SpeedSteps[0]);
+        _speed = next;
+        SpeedText = FormatSpeed(next);
+        _service.SetSpeed(next);
+    }
+
+    /// <summary>Vom Schieberegler: zu dieser Stelle springen.</summary>
+    public void SeekTo(double seconds)
+    {
+        if (IsRunning)
+        {
+            _service.Seek(TimeSpan.FromSeconds(seconds));
+        }
+    }
+
+    private static string FormatSpeed(double speed) => $"{speed:0.##}×";
 
     public void OnNavigatedTo()
     {
@@ -160,22 +238,41 @@ public sealed partial class ReplaysViewModel : ObservableObject, INavigationAwar
             StatusText = Loc.Get("Replays.Test2.Status.Stopped");
             Progress = 0;
         }
-        else if (!status.ClientConnected)
-        {
-            StatusText = Loc.Get("Replays.Test2.Status.Waiting");
-            Progress = 0;
-        }
         else
         {
-            var key = status.Phase switch
+            IsPaused = status.Paused;
+            _speed = status.Speed;
+            SpeedText = FormatSpeed(status.Speed);
+            DurationSeconds = Math.Max(1, status.Duration.TotalSeconds);
+            if (!IsDraggingPosition)
             {
-                ReplayPhase.LoggingIn => "Replays.Test2.Status.LoggingIn",
-                ReplayPhase.Finished => "Replays.Test2.Status.Finished",
-                _ => "Replays.Test2.Status.Playing",
-            };
-            StatusText = Loc.Format(key, Clock(status.Position), Clock(status.Duration),
-                status.SentPackets, status.TotalPackets);
-            Progress = status.TotalPackets == 0 ? 0 : 100.0 * status.SentPackets / status.TotalPackets;
+                PositionSeconds = status.PendingSeek?.TotalSeconds ?? status.Position.TotalSeconds;
+            }
+            TimeText = $"{Clock(TimeSpan.FromSeconds(PositionSeconds))} / {Clock(status.Duration)}";
+
+            if (status.PendingSeek is { } seek)
+            {
+                StatusText = Loc.Format("Replays.Test2.Status.Rewinding", Clock(seek));
+                Progress = 0;
+            }
+            else if (!status.ClientConnected)
+            {
+                StatusText = Loc.Get("Replays.Test2.Status.Waiting");
+                Progress = 0;
+            }
+            else
+            {
+                var key = status.Phase switch
+                {
+                    ReplayPhase.LoggingIn => "Replays.Test2.Status.LoggingIn",
+                    ReplayPhase.Finished => "Replays.Test2.Status.Finished",
+                    _ when status.Paused => "Replays.Test2.Status.Paused",
+                    _ => "Replays.Test2.Status.Playing",
+                };
+                StatusText = Loc.Format(key, Clock(status.Position), Clock(status.Duration),
+                    status.SentPackets, status.TotalPackets);
+                Progress = status.TotalPackets == 0 ? 0 : 100.0 * status.SentPackets / status.TotalPackets;
+            }
         }
 
         if (_logDirty)
