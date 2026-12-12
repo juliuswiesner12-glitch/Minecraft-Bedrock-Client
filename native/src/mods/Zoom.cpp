@@ -2,6 +2,9 @@
 
 #include "core/State.h"
 #include "game/GameHooks.h"
+#include "game/OptionDiscovery.h"
+#include "game/Signatures.h"
+#include "ui/DiscoveryPanel.h"
 #include "hooks/InputHook.h"
 #include "ui/Style.h"
 #include "ui/Widgets.h"
@@ -54,16 +57,66 @@ namespace bc::mods
             const float divisor = g_fovDivisor.load(std::memory_order_relaxed);
             return divisor > 1.001f ? fov / divisor : fov;
         }
+
+        // ------------------------------------------------------------------
+        // Ersatz: Hook auf den Getter der Einstellung "Sichtfeld" (Regler 30 – 110).
+        // Wird benutzt, wenn getFov nicht gefunden wurde, aber die automatische
+        // Erkennung (game/OptionDiscovery.h) den Getter gespeichert hat.
+        // ------------------------------------------------------------------
+        constexpr const char* kFovOptionSignature = "Options::getFieldOfView";
+        using GetOptionFn = float (*)(void*);
+        GetOptionFn g_originalFovOption = nullptr;
+        std::atomic<bool> g_fovOptionUsable{false};
+
+        float FovTransform(float fov)
+        {
+            const float divisor = g_fovDivisor.load(std::memory_order_relaxed);
+            return divisor > 1.001f ? fov / divisor : fov;
+        }
+
+        float FovOptionDetour(void* options)
+        {
+            const float fov = g_originalFovOption(options);
+            if (!g_fovOptionUsable.load(std::memory_order_relaxed))
+                return fov;
+            if (!(fov > 1.0f && fov < 180.0f))
+            {
+                if (g_badValues.fetch_add(1) + 1 >= 5)
+                {
+                    g_fovOptionUsable = false;
+                    game::Disable(kFovOptionSignature, std::format("unplausibles Sichtfeld ({}). Zoom nutzt jetzt die Lupe.", fov));
+                }
+                return fov;
+            }
+            g_badValues = 0;
+            game::ReportHealthy();
+            return FovTransform(fov);
+        }
     }
 
     void Zoom::InstallHooks()
     {
+        game::discovery::SetTransform(game::discovery::Target::FieldOfView, &FovTransform);
+
         if (game::CreateHook(kFovSignature, "Echter Zoom (FOV)", reinterpret_cast<void*>(&GetFovDetour),
                              reinterpret_cast<void**>(&g_originalGetFov)))
+        {
             g_fovUsable = true;
+            return;
+        }
+
+        // Ersatz nur, wenn die automatische Erkennung schon einmal etwas gespeichert hat.
+        if (game::HasSignature(kFovOptionSignature) &&
+            game::CreateHook(kFovOptionSignature, "Echter Zoom (Sichtfeld-Einstellung)",
+                             reinterpret_cast<void*>(&FovOptionDetour), reinterpret_cast<void**>(&g_originalFovOption)))
+            g_fovOptionUsable = true;
     }
 
-    bool Zoom::UsesFov() const { return m_mode == Automatic && g_fovUsable.load(); }
+    bool Zoom::UsesFov() const
+    {
+        return m_mode == Automatic && (g_fovUsable.load() || g_fovOptionUsable.load() ||
+                                       game::discovery::IsActive(game::discovery::Target::FieldOfView));
+    }
 
     void Zoom::OnDisabledFrame()
     {
@@ -138,9 +191,16 @@ namespace bc::mods
         ImGui::Combo("Art", &m_mode, modes, 2);
 
         if (UsesFov())
+        {
             ImGui::TextColored(ui::Accent(), "Aktiv: echter Zoom über das Sichtfeld.");
+            if (game::discovery::IsActive(game::discovery::Target::FieldOfView))
+                ImGui::TextDisabled("%s", game::discovery::Message(game::discovery::Target::FieldOfView).c_str());
+        }
         else if (m_mode == Automatic)
-            ImGui::TextDisabled("Aktiv: Lupe. Echter Zoom ist für diese Minecraft-Version nicht verfügbar\n(Details: Allgemein > Status).");
+        {
+            ImGui::TextDisabled("Aktiv: Lupe. Echter Zoom ist für diese Minecraft-Version noch nicht gefunden.");
+            ui::DiscoveryPanel(game::discovery::Target::FieldOfView, "Sichtfeld");
+        }
         else
             ImGui::TextDisabled("Aktiv: Lupe.");
     }

@@ -172,7 +172,7 @@ namespace bc::game
             return ranges;
         }
 
-        size_t Scan(const Pattern& pattern, size_t limit, void** firstMatch)
+        size_t Scan(const Pattern& pattern, size_t limit, void** firstMatch, std::vector<void*>* all = nullptr)
         {
             // Ein festes Byte als "Anker" wählen, nach dem wir mit memchr (sehr schnell) springen.
             // Häufige Bytes wie 48 oder CC bremsen, deshalb das erste seltenere nehmen.
@@ -216,6 +216,8 @@ namespace bc::game
                     {
                         if (count == 0 && firstMatch)
                             *firstMatch = const_cast<uint8_t*>(start);
+                        if (all)
+                            all->push_back(const_cast<uint8_t*>(start));
                         if (++count >= limit)
                             return count;
                     }
@@ -232,6 +234,28 @@ namespace bc::game
         if (!pattern)
             return 0;
         return Scan(*pattern, limit, firstMatch);
+    }
+
+    bool HasSignature(const std::string& name)
+    {
+        return UserOverrides().count(name) > 0 || BuiltIn().count(name) > 0;
+    }
+
+    std::vector<void*> FindAll(const std::string& text, size_t limit)
+    {
+        std::vector<void*> result;
+        if (const auto pattern = Parse(text))
+            Scan(*pattern, limit, nullptr, &result);
+        return result;
+    }
+
+    bool IsCodeAddress(const void* address, size_t length)
+    {
+        const auto* begin = static_cast<const uint8_t*>(address);
+        for (const Range& range : CodeRanges())
+            if (begin >= range.begin && begin + length <= range.end)
+                return true;
+        return false;
     }
 
     SignatureResult FindFunction(const std::string& name)

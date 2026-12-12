@@ -311,6 +311,12 @@ Updates ändern, ist alles auf „lieber aus als Absturz“ ausgelegt:
    einmalig ohne sie (`gamehooks.pending` in `%AppData%\BedrockClient\`).
 4. **Hauptschalter:** Menü → Allgemein → „Spiel-Hooks verwenden“ (gilt ab dem nächsten Start).
 
+**Automatische Erkennung** (`native/src/game/OptionDiscovery.cpp`): Passen die eingebauten Muster nicht (z. B. bei
+1.26.70), bieten Fullbright und Zoom in ihren Einstellungen „Erkennung starten“ an. Man schiebt dann in Minecraft
+unter Einstellungen > Video den Regler *Helligkeit* bzw. *Sichtfeld* einmal ganz nach links und rechts. Der Client
+beobachtet alle Einstellungs-Getter (ohne etwas zu verändern), erkennt den einen, der sich passend bewegt, nutzt ihn
+sofort und speichert sein Muster in `signatures.cfg`. Passen mehrere, rät er nicht, sondern bricht ab.
+
 Status und Minecraft-Version stehen im Menü unter **Allgemein** und in `mods.log`. Nach einem Minecraft-Update
 kann man neue Muster ohne neu zu bauen in `%AppData%\BedrockClient\signatures.cfg` eintragen:
 

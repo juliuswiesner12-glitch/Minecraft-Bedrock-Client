@@ -1,6 +1,8 @@
 #include "mods/Fullbright.h"
 
 #include "game/GameHooks.h"
+#include "game/OptionDiscovery.h"
+#include "ui/DiscoveryPanel.h"
 #include "ui/Style.h"
 
 #include <algorithm>
@@ -52,16 +54,27 @@ namespace bc::mods
 
             return g_override.load(std::memory_order_relaxed) ? g_gamma.load(std::memory_order_relaxed) : gamma;
         }
+
+        // Für einen per Erkennung gefundenen Getter (siehe game/OptionDiscovery.h).
+        float GammaTransform(float original)
+        {
+            return g_override.load(std::memory_order_relaxed) ? g_gamma.load(std::memory_order_relaxed) : original;
+        }
     }
 
     void Fullbright::InstallHooks()
     {
+        game::discovery::SetTransform(game::discovery::Target::Gamma, &GammaTransform);
         if (game::CreateHook(kGammaSignature, "Fullbright (Spiel-Helligkeit)", reinterpret_cast<void*>(&GetGammaDetour),
                              reinterpret_cast<void**>(&g_originalGetGamma)))
             g_gammaUsable = true;
     }
 
-    bool Fullbright::UsesGameGamma() const { return m_mode == Automatic && g_gammaUsable.load(); }
+    bool Fullbright::UsesGameGamma() const
+    {
+        return m_mode == Automatic &&
+               (g_gammaUsable.load() || game::discovery::IsActive(game::discovery::Target::Gamma));
+    }
 
     void Fullbright::OnDisabledFrame()
     {
@@ -96,9 +109,16 @@ namespace bc::mods
         ImGui::Combo("Art", &m_mode, modes, 2);
 
         if (UsesGameGamma())
+        {
             ImGui::TextColored(ui::Accent(), "Aktiv: Spiel-Helligkeit (wie Onix/Flarial).");
+            if (game::discovery::IsActive(game::discovery::Target::Gamma))
+                ImGui::TextDisabled("%s", game::discovery::Message(game::discovery::Target::Gamma).c_str());
+        }
         else if (m_mode == Automatic)
-            ImGui::TextDisabled("Aktiv: Bildaufhellung. Spiel-Helligkeit ist für diese Minecraft-Version\nnicht verfügbar (Details: Allgemein > Status).");
+        {
+            ImGui::TextDisabled("Aktiv: Bildaufhellung. Spiel-Helligkeit ist für diese Minecraft-Version\nnoch nicht gefunden.");
+            ui::DiscoveryPanel(game::discovery::Target::Gamma, "Helligkeit");
+        }
         else
             ImGui::TextDisabled("Aktiv: Bildaufhellung.");
     }

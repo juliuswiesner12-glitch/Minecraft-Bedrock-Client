@@ -47,6 +47,12 @@ namespace bc::game
     // Rückgabe true = Hook ist gesetzt, *original zeigt auf die Originalfunktion.
     bool CreateHook(const char* signatureName, const char* feature, void* detour, void** original);
 
+    // Dürfen in dieser Sitzung Spiel-Hooks gesetzt werden (Hauptschalter, Absturzschutz)?
+    bool HooksAllowed();
+
+    // Absturzschutz (wieder) scharf schalten, z. B. bevor zur Laufzeit neue Hooks gesetzt werden.
+    void ArmCrashGuard();
+
     // Nach dem Anlegen aller Hooks: Wurde keiner gesetzt, braucht es auch keinen Absturzschutz.
     void FinishInstall();
 

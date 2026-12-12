@@ -4,6 +4,7 @@
 #include "core/Paths.h"
 #include "core/State.h"
 #include "game/GameHooks.h"
+#include "game/OptionDiscovery.h"
 #include "render/GameImage.h"
 #include "ui/Widgets.h"
 
@@ -63,7 +64,8 @@ namespace bc::mods
 
     void ModManager::InstallGameHooks()
     {
-        game::BeginSession(gameHooksEnabled);
+        if (game::BeginSession(gameHooksEnabled))
+            game::discovery::Scan(); // nur suchen, noch keine Hooks (siehe game/OptionDiscovery.h)
         for (auto& mod : m_mods)
             mod->InstallHooks();
         game::FinishInstall();

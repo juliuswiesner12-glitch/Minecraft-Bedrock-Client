@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 
 namespace bc::game
 {
@@ -34,7 +35,16 @@ namespace bc::game
     // Sucht die Funktion mit diesem Namen (z. B. "Options::getGamma").
     SignatureResult FindFunction(const std::string& name);
 
+    // Gibt es für diesen Namen überhaupt ein Muster (eingebaut oder in signatures.cfg)?
+    bool HasSignature(const std::string& name);
+
     // Wie oft kommt das Muster im Programmcode von Minecraft vor? Zählt höchstens bis "limit".
     // Bei einem ungültigen Muster: 0.
     size_t CountMatches(const std::string& pattern, size_t limit, void** firstMatch);
+
+    // Alle Fundstellen eines Musters (höchstens "limit"). Leer bei ungültigem Muster.
+    std::vector<void*> FindAll(const std::string& pattern, size_t limit);
+
+    // Liegt die Adresse im Programmcode von Minecraft (und ist lesbar)?
+    bool IsCodeAddress(const void* address, size_t length);
 }

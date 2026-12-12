@@ -141,6 +141,20 @@ namespace bc::game
         return active;
     }
 
+    bool HooksAllowed()
+    {
+        std::scoped_lock lock(g_mutex);
+        return g_allowed;
+    }
+
+    void ArmCrashGuard()
+    {
+        if (g_markerActive.exchange(true))
+            return;
+        std::ofstream(MarkerFile()) << "Bedrock Client: Spiel-Hooks laufen noch nicht lange genug.\n";
+        g_firstHealthyTick = 0;
+    }
+
     void FinishInstall()
     {
         bool anyActive = false;

@@ -19,6 +19,7 @@
 #include "core/Log.h"
 #include "core/State.h"
 #include "game/GameHooks.h"
+#include "game/OptionDiscovery.h"
 #include "hooks/InputHook.h"
 #include "mods/ModManager.h"
 #include "ui/ModMenu.h"
@@ -345,6 +346,7 @@ namespace bc::render
                 mods::Manager().Save();
 
             game::Tick();
+            game::discovery::Tick();
         }
 
         void SafeRenderFrame(IDXGISwapChain* swapChain)
