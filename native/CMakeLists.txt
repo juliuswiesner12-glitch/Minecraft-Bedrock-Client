@@ -80,7 +80,8 @@ add_library(BedrockClientMods SHARED
     src/mods/FpsCounter.cpp
     src/mods/Zoom.cpp
     src/ui/ModMenu.cpp
-    src/ui/Style.cpp)
+    src/ui/Style.cpp
+    src/ui/Widgets.cpp)
 
 set_target_properties(BedrockClientMods PROPERTIES
     OUTPUT_NAME "BedrockClient.Mods"

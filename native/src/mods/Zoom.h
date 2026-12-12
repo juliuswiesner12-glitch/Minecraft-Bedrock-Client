@@ -19,6 +19,8 @@ namespace bc::mods
         Zoom() : Mod("zoom", "Zoom", "Taste halten zum Heranzoomen. Mausrad ändert die Stärke.") {}
         ~Zoom() override;
 
+        Category GetCategory() const override { return Category::Visual; }
+
         void OnFrameStart(const render::FrameContext& frame) override;
         void OnRender() override;
         void OnSettings() override;

@@ -8,6 +8,14 @@
 
 namespace bc::mods
 {
+    // Gruppe in der Seitenleiste des Mod-Menüs.
+    enum class Category
+    {
+        Hud,     // kleine Anzeigen auf dem Bildschirm (FPS, CPS, ...)
+        Visual,  // verändert, wie das Spiel aussieht (Zoom, Fullbright, ...)
+        Utility, // Komfort (Menü-Button, ...)
+    };
+
     // Grundgerüst für jeden Mod.
     //
     // Einen neuen Mod hinzufügen:
@@ -30,6 +38,9 @@ namespace bc::mods
         const std::string& Description() const { return m_description; }
 
         bool enabled = false;
+
+        // In welcher Gruppe der Mod in der Seitenleiste steht.
+        virtual Category GetCategory() const { return Category::Hud; }
 
         // Einmal beim Start, vor dem Aktivieren aller Hooks: Hooks in Minecraft-Interna
         // anlegen (über game::CreateHook). Wird immer aufgerufen, auch bei inaktivem Mod,
