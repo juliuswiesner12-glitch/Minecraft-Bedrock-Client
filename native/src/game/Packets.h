@@ -23,9 +23,9 @@ namespace bc::game::packets
     //      so, wie es über das Netz geht. Dafür brauchen wir einen "BinaryStream"
     //      von Minecraft; dessen Bauplan finden wir über einen Fehlertext im Spiel.
     //
-    //   4. Fürs Senden hängen wir den Destruktor einzelner Paketarten ein (siehe
-    //      kObservedSentIds): Ein gesendetes Paket wird danach zerstört, und kurz
-    //      davor wandeln wir es wie in 3. um.
+    //   4. Fürs Senden hängen wir Bauplan-Eintrag [5] writeWithSerializationMode
+    //      der beobachteten Paketarten ein (siehe kObservedSentIds). Darüber
+    //      wandelt Minecraft gesendete Pakete um; wir wandeln sie dabei wie in 3. um.
     //
     // Wichtig: Die Hooks LESEN nur. Jedes Paket wird unverändert an Minecraft
     // weitergegeben, es wird nichts blockiert, verändert oder zusätzlich gesendet.

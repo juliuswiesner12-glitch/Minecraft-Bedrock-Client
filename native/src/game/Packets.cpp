@@ -200,38 +200,27 @@ namespace bc::game::packets
         size_t g_hookCount = 0;
         std::atomic<Observer> g_observer{nullptr};
 
-        // Sende-Hooks. Wo Minecraft gesendete Pakete umwandelt, ist (noch) nicht bekannt: write(stream) und
-        // write(stream, ctx) laufen dabei nicht. Sicher ist aber: Jedes gesendete Paket wird danach zerstört.
-        // Darum hängen wir uns in den Destruktor (Bauplan-Eintrag [0]) der beobachteten Paketarten ein und
-        // wandeln das Paket kurz vor dem Zerstören selbst um (wie empfangene Pakete).
-        // Zusätzlich zählen wir für PlayerAuthInput, welche Bauplan-Einträge [5] [6] [7] beim Spielen laufen.
-        // Das zeigt, wo das Umwandeln wirklich passiert (für eine spätere, genauere Lösung).
-        using DestructorFn = void* (*)(void* packet, unsigned flags);
-        using ProbeFn = void (*)(void* packet, void* a, void* b, void* c);
-        constexpr size_t kMaxDestructorHooks = std::size(kObservedSentIds);
-        constexpr int kProbeId = 144; // PlayerAuthInput
-        constexpr size_t kProbeSlots[] = {5, 6, 7};
-        constexpr size_t kProbeCount = std::size(kProbeSlots);
+        // Sende-Hooks: Bauplan-Eintrag [5] writeWithSerializationMode(stream, ctx, mode). Über diese Funktion
+        // wandelt Minecraft gesendete Pakete um (bei Franks Test für PlayerAuthInput ca. 20 Mal pro Sekunde;
+        // write(stream) [6] und write(stream, ctx) [7] liefen dabei nie). Wir wandeln das Paket in diesem Moment
+        // selbst um, wie empfangene Pakete. Das Paket-Objekt bleibt oft bestehen und wird wiederverwendet,
+        // deshalb hilft der Destruktor hier nicht.
+        constexpr size_t kSendSlot = 5;
+        using SendWriteFn = void (*)(void* packet, void* stream, void* context, void* mode);
+        constexpr size_t kMaxSendHooks = std::size(kObservedSentIds);
 
-        struct DestructorHook
+        struct SendHook
         {
-            std::atomic<DestructorFn> original{nullptr};
+            std::atomic<SendWriteFn> original{nullptr};
         };
-        std::array<DestructorHook, kMaxDestructorHooks> g_destructorHooks;
-        size_t g_destructorHookCount = 0;
-
-        struct ProbeHook
-        {
-            std::atomic<ProbeFn> original{nullptr};
-            std::atomic<uint64_t> calls{0};
-            bool active = false;
-        };
-        std::array<ProbeHook, kProbeCount> g_probeHooks;
+        std::array<SendHook, kMaxSendHooks> g_sendHooks;
+        size_t g_sendHookCount = 0;
 
         std::atomic<SentObserver> g_sentObserver{nullptr};
+        thread_local bool t_inSendHook = false; // ruft [5] sich selbst (für ein inneres Paket) auf: nur einmal
 
         // Zähler für die Diagnose.
-        std::atomic<uint64_t> g_destroyedObserved{0};  // beobachtete Pakete zerstört
+        std::atomic<uint64_t> g_sendCalls{0};          // beobachtete Pakete gesendet
         std::atomic<uint64_t> g_serializeFailures{0};
 
         // Baupläne (vtables) aller Paketarten, sortiert. Damit prüfen wir in den Sende-Hooks, dass wirklich ein
@@ -298,14 +287,15 @@ namespace bc::game::packets
         }
 
         template <size_t I>
-        void* DestructorDetour(void* packet, unsigned flags)
+        void SendWriteDetour(void* packet, void* stream, void* context, void* mode)
         {
-            if (const SentObserver observer = g_sentObserver.load(std::memory_order_acquire))
+            const SentObserver observer = g_sentObserver.load(std::memory_order_acquire);
+            if (observer && !t_inSendHook)
             {
                 const int id = CheckedPacketId(packet);
                 if (IsObservedSentId(id))
                 {
-                    g_destroyedObserved.fetch_add(1, std::memory_order_relaxed);
+                    g_sendCalls.fetch_add(1, std::memory_order_relaxed);
                     thread_local std::string buffer;
                     if (Serialize(packet, buffer))
                     {
@@ -321,40 +311,21 @@ namespace bc::game::packets
                     }
                 }
             }
-            return g_destructorHooks[I].original.load(std::memory_order_relaxed)(packet, flags);
+            const bool previous = t_inSendHook;
+            t_inSendHook = true;
+            g_sendHooks[I].original.load(std::memory_order_relaxed)(packet, stream, context, mode);
+            t_inSendHook = previous;
         }
 
         template <size_t... I>
-        constexpr std::array<void*, sizeof...(I)> MakeDestructorDetours(std::index_sequence<I...>)
+        constexpr std::array<void*, sizeof...(I)> MakeSendDetours(std::index_sequence<I...>)
         {
-            return {reinterpret_cast<void*>(&DestructorDetour<I>)...};
+            return {reinterpret_cast<void*>(&SendWriteDetour<I>)...};
         }
 
-        const std::array<void*, kMaxDestructorHooks>& DestructorDetours()
+        const std::array<void*, kMaxSendHooks>& SendDetours()
         {
-            static const auto detours = MakeDestructorDetours(std::make_index_sequence<kMaxDestructorHooks>{});
-            return detours;
-        }
-
-        // Nur zählen und weiterreichen (vier Register durchreichen ist für Funktionen mit bis zu vier
-        // Argumenten ohne Rückgabewert unschädlich).
-        template <size_t I>
-        void ProbeDetour(void* packet, void* a, void* b, void* c)
-        {
-            if (g_sentObserver.load(std::memory_order_relaxed) && CheckedPacketId(packet) == kProbeId)
-                g_probeHooks[I].calls.fetch_add(1, std::memory_order_relaxed);
-            g_probeHooks[I].original.load(std::memory_order_relaxed)(packet, a, b, c);
-        }
-
-        template <size_t... I>
-        constexpr std::array<void*, sizeof...(I)> MakeProbeDetours(std::index_sequence<I...>)
-        {
-            return {reinterpret_cast<void*>(&ProbeDetour<I>)...};
-        }
-
-        const std::array<void*, kProbeCount>& ProbeDetours()
-        {
-            static const auto detours = MakeProbeDetours(std::make_index_sequence<kProbeCount>{});
+            static const auto detours = MakeSendDetours(std::make_index_sequence<kMaxSendHooks>{});
             return detours;
         }
 
@@ -573,7 +544,7 @@ namespace bc::game::packets
                 if (MH_QueueEnableHook(handle) == MH_OK)
                     ++queued;
             }
-            // Sende-Hooks (siehe DestructorDetour). Fehlen sie, läuft der Rest trotzdem: Dann fehlt im Replay
+            // Sende-Hooks (siehe SendWriteDetour). Fehlen sie, läuft der Rest trotzdem: Dann fehlt im Replay
             // auf Servern nur die eigene Bewegung.
             for (const SharedPacket& shared : g_keepAlive)
                 g_packetVtables.push_back(*static_cast<const void* const*>(shared.packet));
@@ -585,42 +556,23 @@ namespace bc::game::packets
                 taken.push_back(handle);
             auto isTaken = [&](void* f) { return std::find(taken.begin(), taken.end(), f) != taken.end(); };
 
-            size_t destructorQueued = 0;
+            size_t sendQueued = 0;
             for (const int wanted : kObservedSentIds)
             {
                 const auto it = std::find_if(g_keepAlive.begin(), g_keepAlive.end(), [&](const SharedPacket& p)
                                              { int id = -1; return SafeGetId(p.packet, &id) && id == wanted; });
-                if (it == g_keepAlive.end() || g_destructorHookCount >= kMaxDestructorHooks)
+                if (it == g_keepAlive.end() || g_sendHookCount >= kMaxSendHooks)
                     continue;
-                void* destructor = VirtualFunction<void*>(it->packet, 0);
-                if (!IsCodeAddress(destructor, 8) || isTaken(destructor))
-                    continue;
-                DestructorFn original = nullptr;
-                if (MH_CreateHook(destructor, DestructorDetours()[g_destructorHookCount],
-                                  reinterpret_cast<void**>(&original)) != MH_OK)
-                    continue;
-                g_destructorHooks[g_destructorHookCount].original = original;
-                ++g_destructorHookCount;
-                taken.push_back(destructor);
-                destructorQueued += MH_QueueEnableHook(destructor) == MH_OK ? 1 : 0;
-            }
-
-            // Zähl-Hooks für PlayerAuthInput [5] [6] [7].
-            size_t probesQueued = 0;
-            const auto probe = std::find_if(g_keepAlive.begin(), g_keepAlive.end(), [](const SharedPacket& p)
-                                            { int id = -1; return SafeGetId(p.packet, &id) && id == kProbeId; });
-            for (size_t i = 0; probe != g_keepAlive.end() && i < kProbeCount; ++i)
-            {
-                void* target = VirtualFunction<void*>(probe->packet, kProbeSlots[i]);
+                void* target = VirtualFunction<void*>(it->packet, kSendSlot);
                 if (!IsCodeAddress(target, 8) || isTaken(target))
+                    continue; // geteilt mit einer schon eingehängten Paketart: Der Hook dort prüft die Nummer selbst
+                SendWriteFn original = nullptr;
+                if (MH_CreateHook(target, SendDetours()[g_sendHookCount], reinterpret_cast<void**>(&original)) != MH_OK)
                     continue;
-                ProbeFn original = nullptr;
-                if (MH_CreateHook(target, ProbeDetours()[i], reinterpret_cast<void**>(&original)) != MH_OK)
-                    continue;
-                g_probeHooks[i].original = original;
-                g_probeHooks[i].active = true;
+                g_sendHooks[g_sendHookCount].original = original;
+                ++g_sendHookCount;
                 taken.push_back(target);
-                probesQueued += MH_QueueEnableHook(target) == MH_OK ? 1 : 0;
+                sendQueued += MH_QueueEnableHook(target) == MH_OK ? 1 : 0;
             }
 
             // Alle auf einmal aktivieren: Minecraft wird dafür nur einmal kurz angehalten.
@@ -632,11 +584,11 @@ namespace bc::game::packets
 
             g_description = std::format("createPacket: {}\n{}\nPaketarten: {} gültig, {} unpassend\n"
                                         "Dispatcher-Hooks: {} von {} aktiv\n"
-                                        "Sende-Hooks (Destruktoren): {} aktiv, Zähl-Hooks: {} aktiv\n",
+                                        "Sende-Hooks (writeWithSerializationMode): {} aktiv\n",
                                         create.detail, streamDetail, found.size(), wrongId, queued,
-                                        uniqueHandles.size(), destructorQueued, probesQueued);
-            log::Info("Paket-Hooks: {} Paketarten, {} Dispatcher, {} Destruktoren eingehängt. {}", found.size(), queued,
-                      destructorQueued, streamDetail);
+                                        uniqueHandles.size(), sendQueued);
+            log::Info("Paket-Hooks: {} Paketarten, {} Dispatcher, {} Sende-Funktionen eingehängt. {}", found.size(),
+                      queued, sendQueued, streamDetail);
             return true;
         }
     }
@@ -695,13 +647,8 @@ namespace bc::game::packets
 
     std::string SendStatistics()
     {
-        std::string text = std::format("Sende-Hooks: {} beobachtete Pakete zerstört, Umwandeln fehlgeschlagen {} Mal\n",
-                                       g_destroyedObserved.load(), g_serializeFailures.load());
-        text += "PlayerAuthInput, Bauplan-Einträge:";
-        for (size_t i = 0; i < kProbeCount; ++i)
-            text += g_probeHooks[i].active ? std::format(" [{}] {} Mal", kProbeSlots[i], g_probeHooks[i].calls.load())
-                                           : std::format(" [{}] nicht eingehängt", kProbeSlots[i]);
-        return text + "\n";
+        return std::format("Sende-Hooks: {} beobachtete Pakete gesendet, Umwandeln fehlgeschlagen {} Mal\n",
+                           g_sendCalls.load(), g_serializeFailures.load());
     }
 
     std::string Describe()
