@@ -190,6 +190,153 @@ public class PlaybackTests
         Assert.Equal(new[] { 70 }, client.Read(sent));
     }
 
+    // ------------------------------------------------------------------ Bedienung: Pause, Tempo, Spulen
+
+    /// <summary>Anmeldung wie üblich, dann in der Welt alle 1000 ms ein Paket 111 (Aufnahme-Zeit 1080, 2080, …).</summary>
+    private static CaptureBuilder TimedWorld(int packets = 10)
+    {
+        var b = new CaptureBuilder()
+            .Add(0, Server, 193, ProtocolBody(2259))
+            .Add(1, Client, 143, NetworkSettings())
+            .Add(40, Server, 1, ProtocolBody(2259))
+            .Add(50, Client, 2, [0, 0, 0, 0])
+            .Add(50, Client, 6, Body(6, 27))
+            .Add(60, Server, 8, [2, 0x13])
+            .Add(61, Client, 7, Body(7, 10))
+            .Add(70, Server, 8, [3, 0x19])
+            .Add(80, Client, 11, Body(11, 100));
+        for (var i = 1; i <= packets; i++)
+        {
+            b.Add((uint)(80 + i * 1000), Client, 111, Body(i, 10));
+        }
+        return b;
+    }
+
+    [Fact]
+    public void Pause_stops_the_world_and_resume_keeps_the_remaining_gap()
+    {
+        var sent = new List<byte[]>();
+        var session = NewSession(TimedWorld(), sent);
+        var client = new FakeGame();
+        client.LogIn(session, sent, now: 0); // StartGame bei 0, erstes 111 fällig bei 1000
+        client.Read(sent);
+
+        session.Tick(400);
+        session.Paused = true;
+        session.Tick(5000);
+        Assert.Empty(client.Read(sent));
+
+        session.Paused = false;
+        session.Tick(5599);
+        Assert.Empty(client.Read(sent));                 // noch 600 ms übrig gewesen
+        session.Tick(5600);
+        Assert.Equal(new[] { 111 }, client.Read(sent));
+    }
+
+    [Fact]
+    public void Speed_two_halves_the_gaps()
+    {
+        var sent = new List<byte[]>();
+        var session = NewSession(TimedWorld(), sent);
+        var client = new FakeGame();
+        client.LogIn(session, sent, now: 0);
+        client.Read(sent);
+
+        session.Speed = 2;
+        session.Tick(499);
+        Assert.Empty(client.Read(sent));
+        session.Tick(500);
+        Assert.Equal(new[] { 111 }, client.Read(sent));
+        session.Tick(1000);
+        Assert.Equal(new[] { 111 }, client.Read(sent));
+        Assert.Equal(ReplaySession.MaxSpeed, new ReplaySession(TimedScript(), _ => { }, _ => { }) { Speed = 99 }.Speed);
+    }
+
+    private static ReplayScript TimedScript() =>
+        ReplayScript.FromCapture(RawCapture.Parse(TimedWorld().ToArray()), spectator: false);
+
+    [Fact]
+    public void Seek_forward_sends_everything_up_to_the_target_at_once_then_plays_normally()
+    {
+        var sent = new List<byte[]>();
+        var session = NewSession(TimedWorld(), sent);
+        var client = new FakeGame();
+        client.LogIn(session, sent, now: 0);
+        client.Read(sent);
+
+        // Ziel: 5,5 s ab Beginn (Beginn = erstes Paket bei 1 ms) → Pakete 1080 … 5080 sofort.
+        Assert.True(session.SeekForward(TimeSpan.FromMilliseconds(5500)));
+        session.Tick(0);
+        Assert.Equal(5, client.Read(sent).Count);
+        Assert.Equal(TimeSpan.FromMilliseconds(5500), session.Position);
+
+        // Danach läuft die Uhr ab 5501 normal weiter: 6080 ist 579 ms später fällig.
+        session.Tick(578);
+        Assert.Empty(client.Read(sent));
+        session.Tick(579);
+        Assert.Equal(new[] { 111 }, client.Read(sent));
+    }
+
+    [Fact]
+    public void Seek_backwards_is_refused_so_the_server_can_reconnect()
+    {
+        var sent = new List<byte[]>();
+        var session = NewSession(TimedWorld(), sent);
+        var client = new FakeGame();
+        client.LogIn(session, sent, now: 0);
+        session.Tick(3000);
+
+        Assert.False(session.SeekForward(TimeSpan.FromMilliseconds(500)));
+    }
+
+    [Fact]
+    public void Seek_while_paused_jumps_and_stays_paused()
+    {
+        var sent = new List<byte[]>();
+        var session = NewSession(TimedWorld(), sent);
+        var client = new FakeGame();
+        client.LogIn(session, sent, now: 0);
+        client.Read(sent);
+        session.Paused = true;
+
+        Assert.True(session.SeekForward(TimeSpan.FromMilliseconds(3500)));
+        session.Tick(10);
+        Assert.Equal(3, client.Read(sent).Count);
+        session.Tick(60_000);
+        Assert.Empty(client.Read(sent));
+    }
+
+    [Fact]
+    public void Login_ignores_pause_and_a_seek_given_beforehand_applies_in_the_world()
+    {
+        // So startet die neue Verbindung nach dem Zurückspulen: Pause und Ziel stehen schon vor der Anmeldung fest.
+        var sent = new List<byte[]>();
+        var session = NewSession(TimedWorld(), sent);
+        session.Paused = true;
+        Assert.True(session.SeekForward(TimeSpan.FromMilliseconds(2500)));
+        var client = new FakeGame();
+
+        client.LogIn(session, sent, now: 0);
+        var ids = client.Read(sent);
+        Assert.Contains(11, ids);                        // Anmeldung trotz Pause bis StartGame
+        Assert.Equal(2, ids.Count(id => id == 111));     // und bis 2,5 s vorgespult
+        session.Tick(60_000);
+        Assert.Empty(client.Read(sent));                 // dann pausiert
+    }
+
+    [Fact]
+    public void Transfer_points_the_game_back_to_the_local_replay_server()
+    {
+        var packet = ReplaySession.TransferPacket(19140);
+
+        Assert.Equal(85, packet.Id);
+        var reader = new BedrockClient.Replay.Protocol.ByteReader(packet.Body);
+        Assert.Equal("127.0.0.1", reader.String());
+        Assert.Equal(19140, reader.U16LE());
+        Assert.Equal(new byte[] { 0, 0, 0 }, reader.Slice(3).ToArray());
+        Assert.Equal(0, reader.Remaining);
+    }
+
     private static int[] Gates(ReplayScript script, int id) => script.Entries.First(e => e.Packet.Id == id).RequiredGates;
 
     private static ReplaySession NewSession(CaptureBuilder capture, List<byte[]> sent) =>

@@ -71,6 +71,49 @@
                     <!-- Status -->
                     <TextBlock Margin="0,16,0,0" Text="{Binding StatusText}" Style="{DynamicResource BaseText}" TextWrapping="Wrap" />
                     <ProgressBar Margin="0,8,0,0" Height="6" Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" />
+
+                    <!-- Bedienung der Wiedergabe: Stelle, Pause, Spulen, Geschwindigkeit -->
+                    <StackPanel Margin="0,16,0,0" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{loc:Tr Replays.Controls.Title}" Style="{DynamicResource BaseText}" />
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Slider x:Name="PositionSlider" Minimum="0" Maximum="{Binding DurationSeconds}"
+                                    Value="{Binding PositionSeconds, Mode=OneWay}" IsMoveToPointEnabled="True"
+                                    VerticalAlignment="Center" ToolTip="{loc:Tr Replays.Controls.SliderTip}"
+                                    PreviewMouseLeftButtonDown="OnPositionDragStarted"
+                                    PreviewMouseLeftButtonUp="OnPositionDragCompleted" />
+                            <TextBlock Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
+                                       Text="{Binding TimeText}" Style="{DynamicResource BaseText}" FontFamily="Consolas" />
+                        </Grid>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Style="{DynamicResource SecondaryButton}" Command="{Binding BackCommand}"
+                                    Content="{loc:Tr Replays.Controls.Back}" ToolTip="{loc:Tr Replays.Controls.BackTip}" />
+                            <Button Margin="8,0,0,0" Padding="20,8"
+                                    Command="{Binding TogglePauseCommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                        <Setter Property="Content" Value="{loc:Tr Replays.Controls.Pause}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                                <Setter Property="Content" Value="{loc:Tr Replays.Controls.Resume}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Margin="8,0,0,0" Style="{DynamicResource SecondaryButton}" Command="{Binding ForwardCommand}"
+                                    Content="{loc:Tr Replays.Controls.Forward}" />
+                            <Button Margin="24,0,0,0" Style="{DynamicResource SecondaryButton}" Command="{Binding SlowerCommand}"
+                                    Content="{loc:Tr Replays.Controls.Slower}" />
+                            <TextBlock Margin="12,0" VerticalAlignment="Center" MinWidth="40" TextAlignment="Center"
+                                       Text="{Binding SpeedText}" Style="{DynamicResource BaseText}" FontWeight="SemiBold" />
+                            <Button Style="{DynamicResource SecondaryButton}" Command="{Binding FasterCommand}"
+                                    Content="{loc:Tr Replays.Controls.Faster}" />
+                        </WrapPanel>
+                    </StackPanel>
                     <TextBlock Margin="0,8,0,0" Style="{DynamicResource CaptionText}" TextWrapping="Wrap"
                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
                         <Run Text="{loc:Tr Replays.Test2.Address}" /><Run Text="{Binding Address, Mode=OneWay}" />

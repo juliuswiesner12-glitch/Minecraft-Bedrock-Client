@@ -150,6 +150,20 @@ public sealed class ReplayTestService : IDisposable
 
     public ReplayServerStatus? GetStatus() => _server?.GetStatus();
 
+    // ------------------------------------------------------------------ Bedienung (Schritt 4)
+
+    /// <summary>Pausiert die Wiedergabe oder setzt sie fort.</summary>
+    public void SetPaused(bool paused) => _server?.SetPaused(paused);
+
+    /// <summary>Setzt die Geschwindigkeit (1 = normal).</summary>
+    public void SetSpeed(double speed) => _server?.SetSpeed(speed);
+
+    /// <summary>Springt um <paramref name="delta"/> vor oder zurück.</summary>
+    public void SeekBy(TimeSpan delta) => _server?.SeekBy(delta);
+
+    /// <summary>Springt zu einer Stelle (Zeit ab Beginn der Aufnahme).</summary>
+    public void Seek(TimeSpan target) => _server?.Seek(target);
+
     /// <summary>Die letzten Protokollzeilen, älteste zuerst.</summary>
     public string GetLogText()
     {
