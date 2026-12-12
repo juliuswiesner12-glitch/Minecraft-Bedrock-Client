@@ -122,7 +122,10 @@ namespace bc::mods
     {
         g_fovDivisor = 1.0f;
         m_current = 1.0f;
+        m_progress = 0.0f;
         m_hasImage = false;
+        State().zoomCameraSmoothing = 0.0f;
+        State().zoomSensitivity = 1.0f;
     }
 
     void Zoom::OnFrameStart(const render::FrameContext& frame)
@@ -136,12 +139,45 @@ namespace bc::mods
         else
             input::ConsumeWheelDelta();
 
-        // Weiche Animation hin zur Zielstärke.
-        const float target = holding ? m_factor : 1.0f;
-        if (m_smooth)
-            m_current += (target - m_current) * std::min(1.0f, ImGui::GetIO().DeltaTime * 14.0f);
+        const float dt = std::clamp(ImGui::GetIO().DeltaTime, 0.0f, 0.1f);
+
+        // Mausrad-Änderungen weich übernehmen (außer bei "Sofort").
+        if (m_transition == Instant)
+            m_shown = m_factor;
         else
-            m_current = target;
+            m_shown += (m_factor - m_shown) * std::min(1.0f, dt * 12.0f);
+
+        switch (m_transition)
+        {
+        case Instant:
+            m_progress = holding ? 1.0f : 0.0f;
+            m_current = holding ? m_shown : 1.0f;
+            break;
+        case Cinematic:
+        {
+            // Gleichmäßig über m_duration Sekunden, langsam anfangen und langsam aufhören.
+            const float step = dt / std::max(0.05f, m_duration);
+            m_progress = std::clamp(m_progress + (holding ? step : -step), 0.0f, 1.0f);
+            const float eased = m_progress * m_progress * (3.0f - 2.0f * m_progress);
+            m_current = std::pow(m_shown, eased); // im Verhältnis gleichmäßig
+            break;
+        }
+        default:
+        {
+            const float target = holding ? m_shown : 1.0f;
+            m_current += (target - m_current) * std::min(1.0f, dt * 14.0f);
+            m_progress = holding ? 1.0f : 0.0f;
+            break;
+        }
+        }
+
+        // Kamera beim Zoomen (wirkt nur, solange die Taste gehalten wird).
+        // Stärke 1 = folgt schnell (25/s), Stärke 10 = sehr weich (3/s).
+        state.zoomCameraSmoothing =
+            m_cameraSmooth ? 25.0f * std::pow(3.0f / 25.0f, (m_cameraSmoothStrength - 1) / 9.0f) : 0.0f;
+        state.zoomSensitivity =
+            m_relativeSensitivity ? std::pow(1.0f / std::max(1.0f, m_current), m_sensitivityStrength / 100.0f)
+                                  : 1.0f;
 
         m_hasImage = false;
 
@@ -182,8 +218,24 @@ namespace bc::mods
     void Zoom::OnSettings()
     {
         ImGui::SliderFloat("Stärke", &m_factor, 1.5f, 15.0f, "%.1fx");
-        ImGui::Checkbox("Weich zoomen", &m_smooth);
         ui::KeybindButton("zoomkey", &m_key);
+
+        ImGui::Spacing();
+        ImGui::SeparatorText("Cinematic");
+        const char* transitions[] = {"Sofort", "Weich", "Cinematic (langsam, sanft)"};
+        ImGui::SetNextItemWidth(320.0f);
+        ImGui::Combo("Übergang", &m_transition, transitions, 3);
+        if (m_transition == Cinematic)
+            ImGui::SliderFloat("Dauer", &m_duration, 0.2f, 2.0f, "%.1f s");
+
+        ui::ToggleRow("Kamera weich nachziehen", &m_cameraSmooth);
+        if (m_cameraSmooth)
+            ImGui::SliderInt("Glättung", &m_cameraSmoothStrength, 1, 10);
+        ui::ToggleRow("Mausempfindlichkeit an Zoom anpassen", &m_relativeSensitivity);
+        if (m_relativeSensitivity)
+            ImGui::SliderInt("Anpassung", &m_sensitivityStrength, 10, 100, "%d %%");
+        if (m_cameraSmooth || m_relativeSensitivity)
+            ImGui::TextDisabled("Wirkt nur, solange die Zoom-Taste gehalten wird.");
 
         ImGui::Spacing();
         const char* modes[] = {"Automatisch (echter Zoom, wenn möglich)", "Immer Lupe"};
@@ -210,7 +262,15 @@ namespace bc::mods
         Mod::Load(config);
         m_key = config.GetInt(Key("key"), 'C');
         m_factor = std::clamp(config.GetFloat(Key("factor"), 4.0f), 1.5f, 15.0f);
-        m_smooth = config.GetBool(Key("smooth"), true);
+        // Ältere Einstellung "smooth" (an/aus) als Vorgabe übernehmen.
+        const int oldTransition = config.GetBool(Key("smooth"), true) ? Smooth : Instant;
+        m_transition = std::clamp(config.GetInt(Key("transition"), oldTransition), 0, 2);
+        m_duration = std::clamp(config.GetFloat(Key("duration"), 0.6f), 0.2f, 2.0f);
+        m_cameraSmooth = config.GetBool(Key("cameraSmooth"), false);
+        m_cameraSmoothStrength = std::clamp(config.GetInt(Key("cameraSmoothStrength"), 5), 1, 10);
+        m_relativeSensitivity = config.GetBool(Key("relativeSensitivity"), false);
+        m_sensitivityStrength = std::clamp(config.GetInt(Key("sensitivityStrength"), 100), 10, 100);
+        m_shown = m_factor;
         m_mode = std::clamp(config.GetInt(Key("mode"), Automatic), 0, 1);
     }
 
@@ -219,7 +279,13 @@ namespace bc::mods
         Mod::Save(config);
         config.SetInt(Key("key"), m_key);
         config.SetFloat(Key("factor"), m_factor);
-        config.SetBool(Key("smooth"), m_smooth);
+        config.SetBool(Key("smooth"), m_transition != Instant);
+        config.SetInt(Key("transition"), m_transition);
+        config.SetFloat(Key("duration"), m_duration);
+        config.SetBool(Key("cameraSmooth"), m_cameraSmooth);
+        config.SetInt(Key("cameraSmoothStrength"), m_cameraSmoothStrength);
+        config.SetBool(Key("relativeSensitivity"), m_relativeSensitivity);
+        config.SetInt(Key("sensitivityStrength"), m_sensitivityStrength);
         config.SetInt(Key("mode"), m_mode);
     }
 }

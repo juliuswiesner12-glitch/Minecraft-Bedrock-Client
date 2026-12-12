@@ -5,6 +5,7 @@
 namespace bc::mods
 {
     // Zoom: Taste gedrückt halten, um heranzuzoomen. Mausrad ändert die Stärke.
+    // Optional mit Cinematic-Übergang und weicher Kamera (ähnlich Zoomify).
     //
     // Zwei Wege:
     //   1. Echter Zoom (Sichtfeld/FOV), wie bei Onix/Flarial: Wir hängen uns in
@@ -37,11 +38,24 @@ namespace bc::mods
 
         bool UsesFov() const;
 
+        // Übergang beim Rein-/Rauszoomen.
+        enum Transition { Instant = 0, Smooth = 1, Cinematic = 2 };
+
         int m_key = 'C';
         float m_factor = 4.0f;  // eingestellte Stärke
+        float m_shown = 4.0f;   // Stärke, weich hinter m_factor her (Mausrad)
         float m_current = 1.0f; // aktuelle (animierte) Stärke
-        bool m_smooth = true;
+        float m_progress = 0.0f; // Cinematic: 0 = nicht gezoomt, 1 = ganz gezoomt
+        int m_transition = Smooth;
+        float m_duration = 0.6f; // Cinematic: Dauer in Sekunden
         int m_mode = Automatic;
+
+        // Kamera beim Zoomen (ähnlich Zoomify): weich nachziehen und/oder
+        // Mausempfindlichkeit an die Zoomstärke anpassen.
+        bool m_cameraSmooth = false;
+        int m_cameraSmoothStrength = 5; // 1 .. 10
+        bool m_relativeSensitivity = false;
+        int m_sensitivityStrength = 100; // Prozent
 
         // Nur für die Lupe.
         render::FrameCopy m_copy;

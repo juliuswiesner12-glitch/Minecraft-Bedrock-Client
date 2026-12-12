@@ -75,6 +75,7 @@ add_library(BedrockClientMods SHARED
     src/game/Signatures.cpp
     src/hooks/RenderHook.cpp
     src/hooks/InputBlock.cpp
+    src/hooks/GameInputHook.cpp
     src/hooks/InputHook.cpp
     src/mods/ModManager.cpp
     src/mods/ClockHud.cpp

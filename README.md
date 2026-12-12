@@ -288,7 +288,7 @@ Punkt zeigt, welche Mods an sind. Rechts stehen nur die Einstellungen der gewäh
 | **Uhrzeit** | Anzeige | Uhrzeit des PCs (24h/12h, optional Sekunden) | Windows-Uhr |
 | **Spielzeit** | Anzeige | Wie lange Minecraft schon läuft, zurücksetzbar | eigene Stoppuhr |
 | **Fullbright** | Grafik | Alles hell, auch in Höhlen und nachts | Spiel-Helligkeit per Hook, sonst Bildaufhellung (siehe unten) |
-| **Zoom** | Grafik | `C` halten, Mausrad ändert die Stärke | echter FOV-Zoom per Hook, sonst Lupe (siehe unten) |
+| **Zoom** | Grafik | `C` halten, Mausrad ändert die Stärke (die Hotbar wechselt dabei nicht) | echter FOV-Zoom per Hook, sonst Lupe (siehe unten). Übergang Sofort/Weich/Cinematic, optional weiche Kamera und an den Zoom angepasste Mausempfindlichkeit (ähnlich Zoomify) |
 | **Fadenkreuz** | Grafik | Eigenes Fadenkreuz (Kreuz, Punkt, Kreis, Farbe, Rand) | Overlay in der Bildschirmmitte, nur während man spielt |
 | **Farbfilter** | Grafik | Sättigung und Kontrast | Shader auf dem fertigen Spielbild |
 | **Menü-Button** | Komfort | Button „Mods“ im Start-/Pause-Menü | erkennt Menüs daran, dass Minecraft die Maus freigibt |

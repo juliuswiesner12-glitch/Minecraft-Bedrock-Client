@@ -15,6 +15,7 @@
 // Deshalb übersteht sie Minecraft-Updates in der Regel.
 // ===========================================================================
 #include "hooks/RenderHook.h"
+#include "hooks/GameInputHook.h"
 
 #include "core/Log.h"
 #include "core/State.h"
@@ -347,6 +348,7 @@ namespace bc::render
 
             game::Tick();
             game::discovery::Tick();
+            input::TickGameInputHook();
         }
 
         void SafeRenderFrame(IDXGISwapChain* swapChain)
