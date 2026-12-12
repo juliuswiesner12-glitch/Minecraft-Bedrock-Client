@@ -217,7 +217,7 @@ namespace bc::game::packets
         size_t g_sendHookCount = 0;
 
         std::atomic<SentObserver> g_sentObserver{nullptr};
-        thread_local bool t_inSendHook = false; // ruft [5] sich selbst (für ein inneres Paket) auf: nur einmal
+        thread_local bool t_inSendHook = false; // schon in einem Sende-Hook (auch während unseres Umwandelns)
 
         // Zähler für die Diagnose.
         std::atomic<uint64_t> g_sendCalls{0};          // beobachtete Pakete gesendet
@@ -290,7 +290,11 @@ namespace bc::game::packets
         void SendWriteDetour(void* packet, void* stream, void* context, void* mode)
         {
             const SentObserver observer = g_sentObserver.load(std::memory_order_acquire);
-            if (observer && !t_inSendHook)
+            const bool previous = t_inSendHook;
+            // Ab hier gilt "wir sind schon drin": Unser eigenes Umwandeln (Serialize -> write) ruft bei manchen
+            // Paketen wieder [5] auf. Ohne diese Sperre liefe das endlos im Kreis (das war der Absturz bei Frank).
+            t_inSendHook = true;
+            if (observer && !previous)
             {
                 const int id = CheckedPacketId(packet);
                 if (IsObservedSentId(id))
@@ -311,8 +315,6 @@ namespace bc::game::packets
                     }
                 }
             }
-            const bool previous = t_inSendHook;
-            t_inSendHook = true;
             g_sendHooks[I].original.load(std::memory_order_relaxed)(packet, stream, context, mode);
             t_inSendHook = previous;
         }
