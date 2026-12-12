@@ -476,6 +476,10 @@ public sealed class ReplayServer : IDisposable
         {
             Write($"Verbindung beendet: {_connection.CloseReason} " +
                   $"({_session.SentPackets} von {_script.Entries.Count} Paketen gesendet, {_connection.Resends} Mal nachgesendet).");
+            if (_session.AnsweredSubChunkRequests > 0)
+            {
+                Write($"Nach dem Spulen {_session.AnsweredSubChunkRequests} Blöcke-Anfragen aus der Aufnahme beantwortet.");
+            }
             if (_session.ReceivedCounts.Count > 0)
             {
                 Write("Vom Spiel empfangen: " + string.Join(", ",

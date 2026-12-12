@@ -48,6 +48,8 @@ internal sealed class ReplaySession
     private long? _lastTickMs;   // "now" beim letzten Tick
     private long? _waitingSinceMs;
     private long _fastForwardUntilMs = long.MinValue; // bis hierher ohne Wartezeit senden (Spulen)
+    private readonly SubChunkCache _subChunks = new();
+    private bool _seeked; // wurde in dieser Verbindung gespult? Dann beantworten wir Teil-Chunk-Anfragen selbst.
     private bool _compression;
     private int _compressionThreshold = 1;
 
@@ -115,6 +117,7 @@ internal sealed class ReplaySession
             return false;
         }
         _fastForwardUntilMs = Math.Max(_fastForwardUntilMs, targetMs);
+        _seeked = true;
         if (_clockMs is not null && Phase != ReplayPhase.LoggingIn)
         {
             // Auch ein kleiner Sprung zurück innerhalb einer ruhigen Stelle (noch nichts Neues gesendet) geht so.
@@ -168,6 +171,20 @@ internal sealed class ReplaySession
             else if (packet.Id == PacketViolationWarningId)
             {
                 _log($"WARNUNG vom Spiel: {DescribeViolation(packet.Body)}");
+            }
+            else if (packet.Id == SubChunkRequestId)
+            {
+                // Nach dem Spulen kamen die aufgenommenen Blöcke vor der Anfrage an und wurden verworfen
+                // (siehe SubChunkCache). Ohne Spulen passen die Zeitpunkte, dann bleibt alles wie aufgenommen.
+                if (_seeked && _subChunks.Answer(packet.Body) is { } answer)
+                {
+                    SendNow(answer);
+                    _answeredSubChunkRequests++;
+                }
+                if (seen == 1)
+                {
+                    _log("Spiel → SubChunkRequest (erstes Mal)");
+                }
             }
             else if (packet.Id == PacketIds.Disconnect)
             {
@@ -241,6 +258,10 @@ internal sealed class ReplaySession
             }
             else
             {
+                if (entry.Packet.Id == PacketIds.SubChunk)
+                {
+                    _subChunks.Remember(entry.Packet.Body);
+                }
                 batch.Add(entry.Packet);
                 batchBytes += entry.Packet.Body.Length + 8;
                 if (entry.Packet.Id == PacketIds.StartGame)
@@ -300,6 +321,14 @@ internal sealed class ReplaySession
     }
 
     // ------------------------------------------------------------------ Protokoll-Hilfen
+
+    /// <summary>"SubChunkRequest": Das Spiel fragt Blöcke an (eigene Welten).</summary>
+    private const int SubChunkRequestId = 175;
+
+    private int _answeredSubChunkRequests;
+
+    /// <summary>Wie viele Blöcke-Anfragen nach dem Spulen aus dem Speicher beantwortet wurden (für das Protokoll).</summary>
+    public int AnsweredSubChunkRequests => _answeredSubChunkRequests;
 
     /// <summary>"PacketViolationWarning": Das Spiel meldet, dass es ein Paket nicht lesen konnte.</summary>
     private const int PacketViolationWarningId = 156;
