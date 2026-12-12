@@ -25,8 +25,8 @@ namespace bc::mods
 
     void ClockHud::OnSettings()
     {
-        ImGui::Checkbox("Sekunden anzeigen", &m_seconds);
-        ImGui::Checkbox("12-Stunden-Format (AM/PM)", &m_twelveHour);
+        ImGui::Checkbox(ui::Tr("Show seconds", "Sekunden anzeigen"), &m_seconds);
+        ImGui::Checkbox(ui::Tr("12-hour format (AM/PM)", "12-Stunden-Format (AM/PM)"), &m_twelveHour);
     }
 
     void ClockHud::Load(const Config& config)

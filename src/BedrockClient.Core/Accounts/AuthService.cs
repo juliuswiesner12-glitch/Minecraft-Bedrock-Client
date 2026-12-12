@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -67,7 +68,7 @@ public sealed class AuthService : IAuthService
     {
         if (string.IsNullOrWhiteSpace(login) || string.IsNullOrEmpty(password))
         {
-            return AuthResult<AccountSession>.Failure(AuthErrorCode.InvalidInput, "Bitte gib E-Mail bzw. Benutzernamen und Passwort ein.");
+            return AuthResult<AccountSession>.Failure(AuthErrorCode.InvalidInput, Loc.Get("Auth.MissingCredentials"));
         }
 
         var result = await CallBackendAsync(() => _backend.SignInAsync(login.Trim(), password, cancellationToken));
@@ -163,14 +164,14 @@ public sealed class AuthService : IAuthService
         var refreshToken = _tokens?.RefreshToken;
         if (refreshToken is null)
         {
-            return AuthResult<AccountSession>.Failure(AuthErrorCode.SessionExpired, "Du bist nicht angemeldet.");
+            return AuthResult<AccountSession>.Failure(AuthErrorCode.SessionExpired, Loc.Get("Auth.NotSignedIn"));
         }
 
         var result = await CallBackendAsync(() => _backend.RefreshAsync(refreshToken, cancellationToken));
         if (!result.Succeeded && result.Error == AuthErrorCode.NetworkError)
         {
             // Kurzer Verbindungsabbruch soll niemanden abmelden.
-            return AuthResult<AccountSession>.Failure(result.Error, result.Message ?? "Server nicht erreichbar.");
+            return AuthResult<AccountSession>.Failure(result.Error, result.Message ?? Loc.Get("Auth.ServerUnreachableShort"));
         }
 
         return Apply(result, _rememberMe);
@@ -186,7 +187,7 @@ public sealed class AuthService : IAuthService
                 ClearSession();
             }
 
-            return AuthResult<AccountSession>.Failure(result.Error, result.Message ?? "Unbekannter Fehler.");
+            return AuthResult<AccountSession>.Failure(result.Error, result.Message ?? Loc.Get("Auth.UnknownError"));
         }
 
         var response = result.Value!;
@@ -231,12 +232,12 @@ public sealed class AuthService : IAuthService
         catch (HttpRequestException ex)
         {
             _logger.LogWarning(ex, "Server nicht erreichbar.");
-            return AuthResult<AuthResponse>.Failure(AuthErrorCode.NetworkError, "Der Server ist gerade nicht erreichbar. Bitte versuche es später erneut.");
+            return AuthResult<AuthResponse>.Failure(AuthErrorCode.NetworkError, Loc.Get("Auth.ServerUnreachable"));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Unerwarteter Fehler bei einer Konto-Aktion.");
-            return AuthResult<AuthResponse>.Failure(AuthErrorCode.Unknown, "Etwas ist schiefgelaufen. Bitte versuche es erneut.");
+            return AuthResult<AuthResponse>.Failure(AuthErrorCode.Unknown, Loc.Get("Auth.SomethingWentWrong"));
         }
     }
 }

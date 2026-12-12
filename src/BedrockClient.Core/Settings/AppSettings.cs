@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Theming;
 
 namespace BedrockClient.Core.Settings;
@@ -17,7 +18,14 @@ public sealed class AppSettings
     /// <summary>Version des Dateiformats, für spätere Migrationen.</summary>
     public int SchemaVersion { get; set; } = 1;
 
+    /// <summary>
+    /// Sprache der App und des Mod-Menüs. Standard: Englisch (international verständlich).
+    /// Ältere settings.json-Dateien ohne diesen Eintrag starten deshalb auf Englisch.
+    /// </summary>
+    public AppLanguage Language { get; set; } = AppLanguage.English;
+
     public ThemeKind Theme { get; set; } = ThemeKind.Dark;
+
 
     public string AccentColor { get; set; } = DefaultAccentColor;
 

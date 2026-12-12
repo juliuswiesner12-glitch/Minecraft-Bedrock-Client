@@ -1,0 +1,54 @@
+<!--
+  Kairo-Logo als Vektorgrafik.
+
+  Das Zeichen ist ein "geteiltes K": ein senkrechter Balken und – mit kleiner Lücke daneben – eine
+  Pfeilspitze nach links. Zusammen ergibt das ein K, die Lücke wirkt schnell und modern.
+  Koordinaten im 64×64-Raster (wie in assets/brand/kairo-logo.svg), daher scharf in jeder Größe.
+
+  Verwendung:
+    <ContentControl Style="{StaticResource KairoLogoBadge}" Width="32" Height="32" />   (Logo mit Hintergrund)
+    <ContentControl Style="{StaticResource KairoLogoMark}" Width="120" Height="120" />  (nur das K)
+  Die Farben kommen aus der Akzentfarbe, das Logo passt sich also automatisch an die Einstellungen an.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Geometry x:Key="KairoLogoGeometry">M12.5,12 H22.5 V52 H12.5 Z M25.5,32 L39.5,12 H51.5 L37.5,32 L51.5,52 H39.5 Z</Geometry>
+
+    <!-- Logo mit abgerundetem Hintergrund in der Akzentfarbe (Sidebar, Dashboard). -->
+    <Style x:Key="KairoLogoBadge" TargetType="ContentControl">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Viewbox Stretch="Uniform">
+                        <Grid Width="64" Height="64">
+                            <Border CornerRadius="16" Background="{DynamicResource AccentBrush}" />
+                            <Path Data="{StaticResource KairoLogoGeometry}" Fill="{DynamicResource AccentForegroundBrush}" />
+                        </Grid>
+                    </Viewbox>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Nur das K in der Akzentfarbe, ohne Hintergrund (z. B. groß als Deko). -->
+    <Style x:Key="KairoLogoMark" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Viewbox Stretch="Uniform">
+                        <Grid Width="64" Height="64">
+                            <Path Data="{StaticResource KairoLogoGeometry}" Fill="{DynamicResource AccentBrush}" />
+                        </Grid>
+                    </Viewbox>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

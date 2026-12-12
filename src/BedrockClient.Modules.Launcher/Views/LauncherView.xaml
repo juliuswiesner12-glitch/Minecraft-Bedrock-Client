@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:BedrockClient.Modules.Launcher.ViewModels"
              xmlns:conv="clr-namespace:BedrockClient.UI.Converters;assembly=BedrockClient.UI"
+             xmlns:loc="clr-namespace:BedrockClient.UI.Localization;assembly=BedrockClient.UI"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:LauncherViewModel}"
              d:DesignWidth="900" d:DesignHeight="700">
@@ -17,9 +18,9 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="40,32,40,40" MaxWidth="900" HorizontalAlignment="Left">
 
-            <TextBlock Text="Spielen" Style="{DynamicResource PageTitleText}" />
+            <TextBlock Text="{loc:Tr Launcher.Title}" Style="{DynamicResource PageTitleText}" />
             <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}"
-                       Text="Startet Minecraft Bedrock. Auf Wunsch wird das Mod-Menü mitgeladen – im Spiel mit K öffnen." />
+                       Text="{loc:Tr Launcher.Subtitle}" />
 
             <!-- ================= Start ================= -->
             <Border Margin="0,24,0,0" Style="{DynamicResource CardStyle}">
@@ -30,11 +31,11 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE768;" Style="{DynamicResource IconText}" FontSize="16"
                                            Foreground="{DynamicResource AccentForegroundBrush}" />
-                                <TextBlock Margin="10,0,0,0" Text="Minecraft starten" FontWeight="SemiBold" />
+                                <TextBlock Margin="10,0,0,0" Text="{loc:Tr Launcher.Start}" FontWeight="SemiBold" />
                             </StackPanel>
                         </Button>
                         <Button Margin="12,0,0,0" Style="{DynamicResource SecondaryButton}"
-                                Content="Abbrechen" Command="{Binding CancelCommand}"
+                                Content="{loc:Tr Common.Cancel}" Command="{Binding CancelCommand}"
                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
 
@@ -59,9 +60,9 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="Mod-Menü laden" Style="{DynamicResource BaseText}" />
+                            <TextBlock Text="{loc:Tr Launcher.LoadModMenu}" Style="{DynamicResource BaseText}" />
                             <TextBlock Margin="0,2,0,0" Style="{DynamicResource CaptionText}" TextWrapping="Wrap"
-                                       Text="Keystrokes, CPS, FPS und Zoom. Öffnen im Spiel mit K (Taste im Menü änderbar)." />
+                                       Text="{loc:Tr Launcher.LoadModMenu.Description}" />
                         </StackPanel>
                         <CheckBox Grid.Column="1" VerticalAlignment="Center"
                                   Style="{DynamicResource ToggleSwitchStyle}"
@@ -71,40 +72,41 @@
             </Border>
 
             <!-- ================= Mod-Datei ================= -->
-            <TextBlock Margin="0,28,0,12" Text="Mod-Datei" Style="{DynamicResource SectionTitleText}" />
+            <TextBlock Margin="0,28,0,12" Text="{loc:Tr Launcher.ModFile}" Style="{DynamicResource SectionTitleText}" />
             <Border Style="{DynamicResource CardStyle}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal"
                                 Visibility="{Binding ModLibraryFound, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="&#xE73E;" Style="{DynamicResource IconText}" Foreground="{DynamicResource AccentBrush}" />
-                        <TextBlock Margin="10,0,0,0" Text="Gefunden" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
+                        <TextBlock Margin="10,0,0,0" Text="{loc:Tr Launcher.Found}" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel Visibility="{Binding ModLibraryFound, Converter={StaticResource InverseBoolToVisibility}}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE7BA;" Style="{DynamicResource IconText}" Foreground="{DynamicResource DangerBrush}" />
-                            <TextBlock Margin="10,0,0,0" Text="Noch nicht gebaut" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
+                            <TextBlock Margin="10,0,0,0" Text="{loc:Tr Launcher.NotBuilt}" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Margin="0,8,0,0" Style="{DynamicResource CaptionText}" TextWrapping="Wrap"
-                                   Text="Die Mod-DLL wird mit Visual Studio (C++) gebaut. Anleitung im README unter „Mod-Menü bauen“. Ohne DLL kannst du Minecraft trotzdem starten, wenn du „Mod-Menü laden“ ausschaltest." />
+                                   Text="{loc:Tr Launcher.NotBuilt.Hint}" />
                     </StackPanel>
                     <TextBlock Margin="0,8,0,0" Style="{DynamicResource CaptionText}" TextWrapping="Wrap">
-                        <Run Text="Pfad: " /><Run Text="{Binding ModLibraryPath, Mode=OneWay}" />
+                        <Run Text="{loc:Tr Launcher.Path}" /><Run Text="{Binding ModLibraryPath, Mode=OneWay}" />
                     </TextBlock>
                 </StackPanel>
             </Border>
 
             <!-- ================= Hinweise ================= -->
-            <TextBlock Margin="0,28,0,12" Text="Gut zu wissen" Style="{DynamicResource SectionTitleText}" />
+            <TextBlock Margin="0,28,0,12" Text="{loc:Tr Launcher.GoodToKnow}" Style="{DynamicResource SectionTitleText}" />
             <Border Style="{DynamicResource CardStyle}">
                 <StackPanel>
                     <TextBlock Style="{DynamicResource BodyText}" TextWrapping="Wrap"
-                               Text="• Die Mods zeichnen nur über das Spielbild. Sie ändern keine Spielwerte, keine Netzwerkdaten und keine Minecraft-Dateien." />
+                               Text="{loc:Tr Launcher.Tip1}" />
                     <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap"
-                               Text="• Teste zuerst im Einzelspieler. Auf Servern nur, wenn dort Clients erlaubt sind – im Zweifel vorher nachfragen." />
+                               Text="{loc:Tr Launcher.Tip2}" />
                     <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap"
-                               Text="• Nach einem Minecraft-Neustart sind die Mods wieder weg. Einfach erneut hier starten." />
+                               Text="{loc:Tr Launcher.Tip3}" />
                     <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}" TextWrapping="Wrap"
-                               Text="• Probleme? Das Protokoll liegt unter %AppData%\BedrockClient\mods.log." />
+                               Text="{loc:Tr Launcher.Tip4}" />
+
                 </StackPanel>
             </Border>
         </StackPanel>

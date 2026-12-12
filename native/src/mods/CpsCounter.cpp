@@ -15,7 +15,7 @@ namespace bc::mods
 
     void CpsCounter::OnSettings()
     {
-        ImGui::Checkbox("Rechtsklicks anzeigen", &m_showRight);
+        ImGui::Checkbox(ui::Tr("Show right clicks", "Rechtsklicks anzeigen"), &m_showRight);
     }
 
     void CpsCounter::Load(const Config& config)

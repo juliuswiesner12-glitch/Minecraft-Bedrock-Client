@@ -1,6 +1,7 @@
 #pragma once
 #include "core/Config.h"
 #include "hooks/RenderHook.h"
+#include "ui/Lang.h"
 
 #include <imgui.h>
 
@@ -16,10 +17,20 @@ namespace bc::mods
         Utility, // Komfort (Menü-Button, ...)
     };
 
+    // Ein Text in beiden Sprachen, z. B. {"Clock", "Uhrzeit"}. Get() liefert ihn in der aktuellen Sprache.
+    struct Text
+    {
+        const char* english;
+        const char* german;
+
+        const char* Get() const { return ui::Tr(english, german); }
+    };
+
     // Grundgerüst für jeden Mod.
     //
     // Einen neuen Mod hinzufügen:
-    //   1. Klasse von Mod ableiten (Vorlage: FpsCounter.h/.cpp).
+    //   1. Klasse von Mod ableiten (Vorlage: FpsCounter.h/.cpp). Name und Beschreibung auf Englisch
+    //      und Deutsch angeben, Texte im Menü mit ui::Tr("English", "Deutsch") schreiben.
     //   2. OnRender() (Overlay zeichnen) und optional OnSettings() überschreiben.
     //   3. In ModManager.cpp eine Zeile in CreateMods() ergänzen.
     //   4. Die .cpp-Datei in native/CMakeLists.txt eintragen.
@@ -27,15 +38,16 @@ namespace bc::mods
     class Mod
     {
     public:
-        Mod(std::string id, std::string name, std::string description)
-            : m_id(std::move(id)), m_name(std::move(name)), m_description(std::move(description))
+        Mod(std::string id, Text name, Text description)
+            : m_id(std::move(id)), m_name(name), m_description(description)
         {
         }
         virtual ~Mod() = default;
 
         const std::string& Id() const { return m_id; }
-        const std::string& Name() const { return m_name; }
-        const std::string& Description() const { return m_description; }
+        // Name und Beschreibung in der aktuellen Sprache des Menüs.
+        const char* Name() const { return m_name.Get(); }
+        const char* Description() const { return m_description.Get(); }
 
         bool enabled = false;
 
@@ -71,8 +83,8 @@ namespace bc::mods
 
     private:
         std::string m_id;
-        std::string m_name;
-        std::string m_description;
+        Text m_name;
+        Text m_description;
     };
 
     // Basis für Mods, die ein kleines Fenster auf dem Bildschirm zeigen (CPS, FPS, Keystrokes).
@@ -80,8 +92,8 @@ namespace bc::mods
     class HudMod : public Mod
     {
     public:
-        HudMod(std::string id, std::string name, std::string description, ImVec2 defaultPosition)
-            : Mod(std::move(id), std::move(name), std::move(description)), m_position(defaultPosition)
+        HudMod(std::string id, Text name, Text description, ImVec2 defaultPosition)
+            : Mod(std::move(id), name, description), m_position(defaultPosition)
         {
         }
 

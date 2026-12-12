@@ -15,8 +15,9 @@ namespace bc::mods
     {
     public:
         MenuButton()
-            : Mod("menubutton", "Menü-Button",
-                  "Zeigt im Start- und Pause-Menü einen Button, der dieses Menü öffnet.")
+            : Mod("menubutton", {"Menu button", "Menü-Button"},
+                  {"Shows a button in the start and pause menu that opens this menu.",
+                   "Zeigt im Start- und Pause-Menü einen Button, der dieses Menü öffnet."})
         {
         }
 

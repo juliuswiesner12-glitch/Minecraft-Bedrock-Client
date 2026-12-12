@@ -2,6 +2,7 @@
 
 #include "core/State.h"
 #include "ui/KeyNames.h"
+#include "ui/Lang.h"
 #include "ui/Style.h"
 
 #include <windows.h>
@@ -47,13 +48,13 @@ namespace bc::ui
 
         ImGui::PushID(id);
         ImGui::AlignTextToFramePadding();
-        ImGui::Text("Taste: %s", KeyName(*key).c_str());
+        ImGui::Text("%s %s", Tr("Key:", "Taste:"), KeyName(*key).c_str());
         ImGui::SameLine();
 
         bool changed = false;
         if (waitingFor == key)
         {
-            ImGui::TextColored(Accent(), "Drücke eine Taste … (Esc = abbrechen)");
+            ImGui::TextColored(Accent(), "%s", Tr("Press a key … (Esc = cancel)", "Drücke eine Taste … (Esc = abbrechen)"));
             if (GetAsyncKeyState(VK_ESCAPE) & 0x8000)
             {
                 waitingFor = nullptr;
@@ -74,7 +75,7 @@ namespace bc::ui
                 }
             }
         }
-        else if (ImGui::SmallButton("Ändern"))
+        else if (ImGui::SmallButton(Tr("Change", "Ändern")))
         {
             waitingFor = key;
         }

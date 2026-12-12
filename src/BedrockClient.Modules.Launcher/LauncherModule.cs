@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Game;
 using BedrockClient.Core.Modules;
 using BedrockClient.Modules.Launcher.Services;
@@ -14,7 +15,7 @@ public sealed class LauncherModule : IModule
 
     public string Id => ModuleId;
 
-    public string DisplayName => "Spielen";
+    public string DisplayName => Loc.Get("Nav.Launcher");
 
     public string IconGlyph => ""; // Game
 

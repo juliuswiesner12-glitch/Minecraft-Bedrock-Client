@@ -1,21 +1,14 @@
+using BedrockClient.Core.Localization;
+
 namespace BedrockClient.Core.Theming;
 
-/// <summary>Deutsche Anzeigenamen und Beschreibungen für <see cref="ThemeKind"/>.</summary>
+/// <summary>Übersetzte Anzeigenamen und Beschreibungen für <see cref="ThemeKind"/>.</summary>
+/// <remarks>Die Texte stehen in den Sprachdateien unter "Theme.&lt;Name&gt;.Name" bzw. ".Description".</remarks>
 public static class ThemeKindExtensions
 {
-    public static string GetDisplayName(this ThemeKind theme) => theme switch
-    {
-        ThemeKind.Dark => "Dunkel",
-        ThemeKind.Midnight => "Mitternacht",
-        ThemeKind.Emerald => "Smaragd",
-        _ => theme.ToString(),
-    };
+    public static string GetDisplayName(this ThemeKind theme) =>
+        Enum.IsDefined(theme) ? Loc.Get($"Theme.{theme}.Name") : theme.ToString();
 
-    public static string GetDescription(this ThemeKind theme) => theme switch
-    {
-        ThemeKind.Dark => "Ausgewogenes Dunkelgrau",
-        ThemeKind.Midnight => "Fast schwarz, ideal für OLED",
-        ThemeKind.Emerald => "Dunkles Moosgrün",
-        _ => string.Empty,
-    };
+    public static string GetDescription(this ThemeKind theme) =>
+        Enum.IsDefined(theme) ? Loc.Get($"Theme.{theme}.Description") : string.Empty;
 }

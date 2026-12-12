@@ -15,7 +15,10 @@ public interface IModule
     /// <summary>Eindeutige, stabile Kennung (z. B. "dashboard"). Wird für Navigation und Einstellungen genutzt.</summary>
     string Id { get; }
 
-    /// <summary>Anzeigename in der Sidebar.</summary>
+    /// <summary>
+    /// Anzeigename in der Sidebar, bereits in der aktuellen Sprache, z. B. <c>Loc.Get("Nav.Dashboard")</c>.
+    /// Als berechnete Eigenschaft (<c>=&gt;</c>) schreiben, damit ein Sprachwechsel sofort wirkt.
+    /// </summary>
     string DisplayName { get; }
 
     /// <summary>Icon-Zeichen aus der Schrift "Segoe Fluent Icons" bzw. "Segoe MDL2 Assets".</summary>

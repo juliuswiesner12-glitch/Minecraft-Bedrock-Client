@@ -6,6 +6,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using BedrockClient.Core.Game;
+using BedrockClient.Core.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace BedrockClient.Modules.Launcher.Services;
@@ -56,13 +57,13 @@ public sealed partial class WindowsModInjector(ILogger<WindowsModInjector> logge
     {
         dllPath = Path.GetFullPath(dllPath);
         if (!File.Exists(dllPath))
-            throw new ModInjectionException($"Datei nicht gefunden: {dllPath}");
+            throw new ModInjectionException(Loc.Format("Inject.FileNotFound", dllPath));
 
         AllowAppContainerAccess(dllPath);
 
         var process = Native.OpenProcess(Native.ProcessAccess, false, processId);
         if (process == IntPtr.Zero)
-            throw new ModInjectionException($"Minecraft-Prozess konnte nicht geöffnet werden (Fehler {Marshal.GetLastWin32Error()}).");
+            throw new ModInjectionException(Loc.Format("Inject.OpenProcess", Marshal.GetLastWin32Error()));
 
         var remoteMemory = IntPtr.Zero;
         var thread = IntPtr.Zero;
@@ -73,29 +74,29 @@ public sealed partial class WindowsModInjector(ILogger<WindowsModInjector> logge
             remoteMemory = Native.VirtualAllocEx(process, IntPtr.Zero, (nuint)pathBytes.Length,
                 Native.MemCommit | Native.MemReserve, Native.PageReadWrite);
             if (remoteMemory == IntPtr.Zero)
-                throw new ModInjectionException($"Speicher im Prozess konnte nicht reserviert werden (Fehler {Marshal.GetLastWin32Error()}).");
+                throw new ModInjectionException(Loc.Format("Inject.Alloc", Marshal.GetLastWin32Error()));
 
             if (!Native.WriteProcessMemory(process, remoteMemory, pathBytes, (nuint)pathBytes.Length, out _))
-                throw new ModInjectionException($"Pfad konnte nicht geschrieben werden (Fehler {Marshal.GetLastWin32Error()}).");
+                throw new ModInjectionException(Loc.Format("Inject.WritePath", Marshal.GetLastWin32Error()));
 
             // 3) LoadLibraryW liegt in kernel32.dll, und die ist in jedem Prozess an derselben Adresse.
             //    Deshalb können wir die Adresse aus unserem eigenen Prozess verwenden.
             var kernel32 = Native.GetModuleHandleW("kernel32.dll");
             var loadLibrary = Native.GetProcAddress(kernel32, "LoadLibraryW");
             if (loadLibrary == IntPtr.Zero)
-                throw new ModInjectionException("LoadLibraryW nicht gefunden.");
+                throw new ModInjectionException(Loc.Get("Inject.NoLoadLibrary"));
 
             thread = Native.CreateRemoteThread(process, IntPtr.Zero, 0, loadLibrary, remoteMemory, 0, out _);
             if (thread == IntPtr.Zero)
-                throw new ModInjectionException($"Lade-Thread konnte nicht gestartet werden (Fehler {Marshal.GetLastWin32Error()}).");
+                throw new ModInjectionException(Loc.Format("Inject.Thread", Marshal.GetLastWin32Error()));
 
             // 4) Warten, bis LoadLibraryW fertig ist (max. 15 Sekunden).
             if (Native.WaitForSingleObject(thread, 15_000) != 0)
-                throw new ModInjectionException("Zeitüberschreitung beim Laden der DLL.");
+                throw new ModInjectionException(Loc.Get("Inject.Timeout"));
 
             // Rückgabewert von LoadLibraryW: 0 = fehlgeschlagen (z. B. DLL defekt oder blockiert).
             if (!Native.GetExitCodeThread(thread, out var exitCode) || exitCode == 0)
-                throw new ModInjectionException("Windows konnte die DLL im Spiel nicht laden. Details stehen ggf. in %AppData%\\BedrockClient\\mods.log.");
+                throw new ModInjectionException(Loc.Get("Inject.LoadFailed"));
 
             logger.LogInformation("Mod-DLL in Prozess {Pid} geladen", processId);
         }

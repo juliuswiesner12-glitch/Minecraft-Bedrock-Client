@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -71,7 +72,7 @@ public sealed class GameLauncher : IGameLauncher
         }
         catch (OperationCanceledException)
         {
-            return new LaunchResult(LaunchOutcome.Cancelled, "Start abgebrochen.");
+            return new LaunchResult(LaunchOutcome.Cancelled, Loc.Get("Game.Cancelled"));
         }
     }
 
@@ -86,7 +87,7 @@ public sealed class GameLauncher : IGameLauncher
             {
                 return new LaunchResult(
                     LaunchOutcome.ModLibraryMissing,
-                    $"Die Mod-Datei fehlt. Erwartet unter: {_locator.ExpectedPath}. Bitte zuerst die DLL bauen (siehe README).");
+                    Loc.Format("Game.ModFileMissing", _locator.ExpectedPath));
             }
         }
 
@@ -94,7 +95,7 @@ public sealed class GameLauncher : IGameLauncher
         var game = _host.FindRunning();
         if (game is null)
         {
-            progress?.Report("Minecraft wird gestartet …");
+            progress?.Report(Loc.Get("Game.Starting"));
             try
             {
                 _host.StartGame();
@@ -110,35 +111,35 @@ public sealed class GameLauncher : IGameLauncher
             {
                 return new LaunchResult(
                     LaunchOutcome.GameNotStarted,
-                    "Minecraft ist nicht rechtzeitig gestartet. Ist die Bedrock Edition installiert?");
+                    Loc.Get("Game.NotStartedInTime"));
             }
         }
         else
         {
-            progress?.Report("Minecraft läuft bereits.");
+            progress?.Report(Loc.Get("Game.AlreadyRunning"));
         }
 
         _logger.LogInformation("Minecraft gefunden: {Name} (PID {Pid})", game.Name, game.ProcessId);
 
         if (!withMods)
-            return new LaunchResult(LaunchOutcome.Started, "Minecraft läuft.");
+            return new LaunchResult(LaunchOutcome.Started, Loc.Get("Game.Running"));
 
         // 3) Auf das Fenster warten.
-        progress?.Report("Warte auf das Spielfenster …");
+        progress?.Report(Loc.Get("Game.WaitingForWindow"));
         var pid = game.ProcessId;
         if (!await PollUntilAsync(() => _host.HasMainWindow(pid), _timings.WindowTimeout, ct).ConfigureAwait(false))
         {
             return _host.IsRunning(pid)
-                ? new LaunchResult(LaunchOutcome.ModsFailed, "Das Spielfenster ist nicht erschienen. Mods wurden nicht geladen.")
-                : new LaunchResult(LaunchOutcome.GameNotStarted, "Minecraft wurde beendet, bevor die Mods geladen werden konnten.");
+                ? new LaunchResult(LaunchOutcome.ModsFailed, Loc.Get("Game.WindowMissing"))
+                : new LaunchResult(LaunchOutcome.GameNotStarted, Loc.Get("Game.ExitedEarly"));
         }
 
         // 4) DLL laden.
         if (_injector.IsLoaded(pid, dllPath!))
-            return new LaunchResult(LaunchOutcome.AlreadyLoaded, "Das Mod-Menü ist bereits geladen. Im Spiel mit K öffnen.");
+            return new LaunchResult(LaunchOutcome.AlreadyLoaded, Loc.Get("Game.AlreadyLoaded"));
 
         await Task.Delay(_timings.SettleDelay, ct).ConfigureAwait(false);
-        progress?.Report("Mod-Menü wird geladen …");
+        progress?.Report(Loc.Get("Game.LoadingMods"));
 
         try
         {
@@ -147,10 +148,11 @@ public sealed class GameLauncher : IGameLauncher
         catch (ModInjectionException ex)
         {
             _logger.LogWarning(ex, "Mod-DLL konnte nicht geladen werden");
-            return new LaunchResult(LaunchOutcome.ModsFailed, $"Minecraft läuft, aber das Mod-Menü konnte nicht geladen werden: {ex.Message}");
+            return new LaunchResult(LaunchOutcome.ModsFailed, Loc.Format("Game.ModsFailed", ex.Message));
         }
 
-        return new LaunchResult(LaunchOutcome.StartedWithMods, "Minecraft läuft mit Mod-Menü. Im Spiel mit K öffnen.");
+        return new LaunchResult(LaunchOutcome.StartedWithMods, Loc.Get("Game.StartedWithMods")
+);
     }
 
     private async Task<GameProcess?> WaitForProcessAsync(CancellationToken ct)

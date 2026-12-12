@@ -66,6 +66,7 @@ target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 # --- Unsere DLL ---------------------------------------------------------------
 add_library(BedrockClientMods SHARED
     src/dllmain.cpp
+    src/core/AppSettings.cpp
     src/core/Log.cpp
     src/core/Config.cpp
     src/core/Paths.cpp
@@ -90,6 +91,8 @@ add_library(BedrockClientMods SHARED
     src/mods/Zoom.cpp
     src/render/GameImage.cpp
     src/ui/DiscoveryPanel.cpp
+    src/ui/Lang.cpp
+
     src/ui/ModMenu.cpp
     src/ui/Style.cpp
     src/ui/Widgets.cpp)

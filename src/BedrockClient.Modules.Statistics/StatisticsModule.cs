@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Modules;
 using BedrockClient.Core.Premium;
 using BedrockClient.Modules.Statistics.ViewModels;
@@ -19,7 +20,7 @@ public sealed class StatisticsModule : IModule
 
     public string Id => ModuleId;
 
-    public string DisplayName => "Statistiken";
+    public string DisplayName => Loc.Get("Nav.Statistics");
 
     public string IconGlyph => ""; // Chart
 

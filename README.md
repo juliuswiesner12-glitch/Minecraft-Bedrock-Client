@@ -1,6 +1,9 @@
-# Bedrock Client
+<p align="center"><img src="assets/brand/kairo-logo.svg" width="96" alt="Kairo-Logo"></p>
+
+# Kairo Client
 
 Eine Desktop-Anwendung für die Minecraft Bedrock Edition, gebaut mit **C#, .NET 10 und WPF**.
+Die App gibt es auf **Englisch** (Standard) und **Deutsch**, umschaltbar unter *Einstellungen → Sprache*.
 Langfristig soll daraus ein Companion-Client für die Bedrock-PvP-Community werden.
 Dieser Stand ist das **Grundgerüst**: Fenster, Navigation, Theme-System, Einstellungen, ein Modulsystem,
 auf dem alle späteren Funktionen aufbauen, und die **Grundlage für Benutzerkonten und Premium-Pakete**.
@@ -29,7 +32,7 @@ dotnet run --project src/BedrockClient.App     # App starten
 
 Für das Mod-Menü zusätzlich einmal die C++-DLL bauen (siehe [Mod-Menü bauen](#mod-menü-bauen)), **bevor** du die App baust.
 Wer nichts bauen möchte: Jeder Pull Request erzeugt unter *Actions → Lauf → Artifacts* eine fertige App
-inklusive Mod-DLL zum Herunterladen.
+inklusive Mod-DLL zum Herunterladen (Artefakt **KairoClient**, darin `KairoClient.exe` starten).
 
 In Visual Studio: `BedrockClient.sln` öffnen, `BedrockClient.App` als Startprojekt wählen, F5 drücken.
 
@@ -49,7 +52,8 @@ BedrockClient.sln
 │   │   ├── App.xaml(.cs)                  Startablauf, globale Ressourcen, Fehlerbehandlung
 │   │   ├── Hosting/AppHost.cs             DI-Container: welche Schnittstelle → welche Klasse
 │   │   ├── Hosting/ModuleCatalog.cs       Liste aller Module (hier neue Module eintragen)
-│   │   ├── Hosting/AppearanceSync.cs      Überträgt Theme-Einstellungen auf die Oberfläche
+│   │   ├── Hosting/AppearanceSync.cs      Überträgt Sprache und Theme-Einstellungen auf die Oberfläche
+│   │   ├── Assets/KairoClient.ico         App-Icon (aus assets/brand erzeugt)
 │   │   ├── Security/DpapiSecretProtector  Verschlüsselt das Anmelde-Token mit Windows-DPAPI
 │   │   ├── ViewModels/                    MainWindowViewModel, NavigationItemViewModel
 │   │   └── Views/MainWindow.xaml          Fenster mit eigener Titelleiste, Sidebar, Inhaltsbereich
@@ -59,6 +63,7 @@ BedrockClient.sln
 │   │   ├── Navigation/                    INavigationService, NavigationService, INavigationAware
 │   │   ├── Settings/                      AppSettings, ISettingsService, JsonSettingsService
 │   │   ├── Theming/                       ThemeKind, IThemeService, HexColor
+│   │   ├── Localization/                  Loc (Übersetzungen), AppLanguage, Strings/en.json + de.json
 │   │   ├── Accounts/                      Konten: IAuthService, AuthService, IAuthBackend, Token-Speicher, Eingabeprüfung
 │   │   ├── Accounts/Development/          DevAuthBackend (simulierter Server), DevPurchaseService (Demo-Kauf)
 │   │   ├── Premium/                       Abo-Stufen, Entitlements, FeatureKeys, PlanCatalog, IFeatureAccess, IPurchaseService
@@ -66,7 +71,8 @@ BedrockClient.sln
 │   │
 │   ├── BedrockClient.UI/                  Gemeinsames Aussehen
 │   │   ├── Themes/Palettes/               Dark.xaml, Midnight.xaml, Emerald.xaml (Farbpaletten)
-│   │   ├── Themes/Styles/                 Accent, Typography, Controls (Buttons, Schalter, Karten …)
+│   │   ├── Themes/Styles/                 Accent, Typography, Controls (Buttons, Schalter, Karten …), Brand (Logo)
+│   │   ├── Localization/TrExtension.cs    {loc:Tr Schlüssel} – übersetzter Text in XAML
 │   │   ├── Themes/Theme.xaml              Bündelt alle Styles
 │   │   ├── Theming/ThemeService.cs        Wechselt Palette und Akzentfarbe zur Laufzeit
 │   │   ├── Navigation/                    PageTemplateRegistrar (ViewModel → View)
@@ -88,7 +94,10 @@ BedrockClient.sln
 │       ├── hooks/InputHook.cpp        Taste K, Maus fürs Menü, Klick-Zähler für CPS
 │       ├── mods/                      Mod-Basisklasse, ModManager und die einzelnen Mods
 │       ├── render/                    Spielbild kopieren und mit Effekten zeichnen (Lupe, Aufhellung, Farbfilter)
-│       └── ui/                        Mod-Menü mit Seitenleiste, Bedienelemente, Design
+│       └── ui/                        Mod-Menü mit Seitenleiste, Bedienelemente, Design, Sprache (Lang.h)
+│
+├── assets/brand/                      Kairo-Logo als SVG/PNG und Skript, das daraus das App-Icon erzeugt
+├── website/                           Entwurf der Website (statisch, siehe website/README.md)
 │
 └── tests/
     └── BedrockClient.Core.Tests/          xUnit-Tests für Navigation, Einstellungen, Farben, Module, Konten, Premium
@@ -180,8 +189,37 @@ und in `SettingsViewModel.ThemeOptions` eintragen.
 Das Einstellungs-ViewModel ändert nur die Einstellungen. Wie sich das auf das Aussehen auswirkt, entscheidet
 zentral der `AppearanceSync` in der App. So gibt es genau einen Weg von „Einstellung geändert“ zu „Oberfläche aktualisiert“.
 
-**Verfügbare Einstellungen:** Farbschema, Akzentfarbe (Vorgaben oder eigener Hex-Wert), kompakte Sidebar,
-Startseite, minimiert starten, Zurücksetzen auf Standard.
+**Verfügbare Einstellungen:** Sprache (Englisch/Deutsch), Farbschema, Akzentfarbe (Vorgaben oder eigener Hex-Wert),
+kompakte Sidebar, Startseite, minimiert starten, Zurücksetzen auf Standard (die Sprache bleibt dabei erhalten).
+
+### 8a. Sprachen (Englisch und Deutsch)
+Englisch ist der Standard, weil es international verstanden wird; Deutsch ist umschaltbar.
+Die Sprache gilt für die App **und** das Mod-Menü im Spiel.
+
+- **Texte der App** stehen in `src/BedrockClient.Core/Localization/Strings/en.json` und `de.json`
+  (Schlüssel → Text). Sie werden in die DLL eingebettet.
+- **In XAML:** `Text="{loc:Tr Settings.Title}"` (mit `xmlns:loc="clr-namespace:BedrockClient.UI.Localization;assembly=BedrockClient.UI"`).
+  Diese Texte wechseln die Sprache **sofort**, ohne Neustart.
+- **In C#:** `Loc.Get("Settings.Title")` oder mit Platzhalter `Loc.Format("Game.ModsFailed", fehler)`.
+- Fehlt ein Text in einer Sprache, wird der englische angezeigt, fehlt er ganz, der Schlüssel selbst. Die App stürzt nie ab.
+- **Tests** prüfen, dass `en.json` und `de.json` dieselben Schlüssel und Platzhalter haben und dass jeder im Code
+  benutzte Schlüssel existiert. Ein Tippfehler fällt so schon beim Bauen auf.
+- **Mod-Menü (C++):** Die DLL liest die Sprache aus derselben `settings.json` (bei jedem Öffnen des Menüs neu).
+  Texte stehen direkt im Code nebeneinander: `ui::Tr("Settings", "Einstellungen")`.
+- Protokolle (`mods.log`) und Diagnosemeldungen bleiben deutsch; sie sind für Entwickler gedacht.
+
+Eine neue Sprache hinzufügen: siehe Kommentar in `Localization/AppLanguage.cs`.
+
+### 8b. Name und Logo
+Der sichtbare Name ist **Kairo Client** (Fenstertitel, Sidebar, Mod-Menü, `KairoClient.exe`, Website).
+Das Logo ist ein „geteiltes K“ (Balken + Pfeilspitze) und liegt als Vektorgrafik an zwei Stellen:
+`assets/brand/kairo-logo.svg` (Website, README, Icon) und `BedrockClient.UI/Themes/Styles/Brand.xaml` (App).
+In der App nimmt das Logo die gewählte Akzentfarbe an.
+
+Bewusst **nicht** umbenannt: Projekt- und Namespace-Namen (`BedrockClient.*`), der Datenordner
+`%AppData%\BedrockClient` und die Mod-DLL `BedrockClient.Mods.dll`. Das sieht man als Benutzer kaum, und so
+bleiben vorhandene Einstellungen, Anmeldung und Mod-Einstellungen erhalten. Ein Umbenennen wäre später ein
+eigener, rein technischer Schritt.
 
 ### 9. Eigene Titelleiste mit `WindowChrome`
 Die Standard-Titelleiste von Windows ist hell bzw. passt nicht zum Design. Mit `WindowChrome` zeichnen wir sie selbst,
@@ -243,7 +281,7 @@ mit Mods wie Keystrokes, CPS-Anzeige, FPS-Anzeige und Zoom.
 #### Die zwei Teile
 
 ```
- ┌───────────── Bedrock Client (WPF, C#) ─────────────┐          ┌──────── Minecraft.Windows.exe ────────┐
+ ┌────────────── Kairo Client (WPF, C#) ──────────────┐          ┌──────── Minecraft.Windows.exe ────────┐
  │ Seite "Spielen"                                    │          │                                       │
  │   └► GameLauncher (Core, getestet)                 │  lädt    │  BedrockClient.Mods.dll (C++)         │
  │        ├► WindowsGameProcessHost: "minecraft:" ────┼── DLL ──►│   ├ RenderHook: zeichnet Overlay+Menü │
@@ -423,8 +461,9 @@ Gemeinsame Bedienelemente (Schalter, Tastenbelegung, Farbwähler) liegen in `nat
 
 - Menü-Button nur im Pause-/Startmenü (Bildschirmname per Hook erkennen)
 - Mods direkt in der App ein-/ausschalten (gemeinsame `mods.cfg`)
-- Mehrsprachigkeit (Deutsch/Englisch) über Ressourcen-Dateien
+
 - Echten Konto-Server und Zahlungsanbieter anbinden (siehe Abschnitt 11)
 - Weitere Module, z. B. Server-Favoriten mit Online-Status, Statistiken, Community-News
 - Logging in eine Datei für einfachere Fehlersuche
-- App-Icon und Installer (z. B. MSIX)
+- Installer (z. B. MSIX)
+

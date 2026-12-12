@@ -8,8 +8,18 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>BedrockClient.App</RootNamespace>
-    <AssemblyName>BedrockClient</AssemblyName>
+    <!-- Name der .exe, die der Benutzer startet. Die Projekt- und Namespace-Namen bleiben "BedrockClient",
+         damit sich intern nichts ändert (siehe README, Abschnitt "Name: Kairo Client"). -->
+    <AssemblyName>KairoClient</AssemblyName>
+    <!-- Icon der .exe (Explorer, Taskleiste). Erzeugt aus assets/brand/kairo-logo.svg. -->
+    <ApplicationIcon>Assets\KairoClient.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Dasselbe Icon als WPF-Ressource, damit das Fenster es anzeigen kann (Icon="pack://application:,,,/Assets/KairoClient.ico"). -->
+    <Resource Include="Assets\KairoClient.ico" />
+  </ItemGroup>
+
 
   <!-- Hinweis: Windows-DPAPI (System.Security.Cryptography.ProtectedData) ist in WPF-Projekten
        bereits enthalten und braucht kein eigenes NuGet-Paket. -->

@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Modules;
 using BedrockClient.Modules.Dashboard.ViewModels;
 using BedrockClient.Modules.Dashboard.Views;
@@ -12,7 +13,7 @@ public sealed class DashboardModule : IModule
 
     public string Id => ModuleId;
 
-    public string DisplayName => "Dashboard";
+    public string DisplayName => Loc.Get("Nav.Dashboard");
 
     public string IconGlyph => ""; // Home
 

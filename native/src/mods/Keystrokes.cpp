@@ -76,10 +76,10 @@ namespace bc::mods
 
     void Keystrokes::OnSettings()
     {
-        ImGui::Checkbox("Maustasten anzeigen", &m_showMouse);
+        ImGui::Checkbox(ui::Tr("Show mouse buttons", "Maustasten anzeigen"), &m_showMouse);
         if (m_showMouse)
-            ImGui::Checkbox("CPS auf den Maustasten", &m_showCps);
-        ImGui::Checkbox("Leertaste anzeigen", &m_showSpace);
+            ImGui::Checkbox(ui::Tr("CPS on the mouse buttons", "CPS auf den Maustasten"), &m_showCps);
+        ImGui::Checkbox(ui::Tr("Show space bar", "Leertaste anzeigen"), &m_showSpace);
     }
 
     void Keystrokes::Load(const Config& config)

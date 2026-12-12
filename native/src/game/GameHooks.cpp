@@ -89,7 +89,7 @@ namespace bc::game
             return g_allowed = false;
         }
 
-        std::ofstream(MarkerFile()) << "Bedrock Client: Spiel-Hooks laufen noch nicht lange genug.\n";
+        std::ofstream(MarkerFile()) << "Kairo Client: Spiel-Hooks laufen noch nicht lange genug.\n";
         g_markerActive = true;
         return g_allowed = true;
     }
@@ -151,7 +151,7 @@ namespace bc::game
     {
         if (g_markerActive.exchange(true))
             return;
-        std::ofstream(MarkerFile()) << "Bedrock Client: Spiel-Hooks laufen noch nicht lange genug.\n";
+        std::ofstream(MarkerFile()) << "Kairo Client: Spiel-Hooks laufen noch nicht lange genug.\n";
         g_firstHealthyTick = 0;
     }
 

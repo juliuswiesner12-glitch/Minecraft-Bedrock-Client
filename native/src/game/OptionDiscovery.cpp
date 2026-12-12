@@ -223,7 +223,7 @@ namespace bc::game::discovery
                         lines.push_back(line);
             }
             if (lines.empty())
-                lines.push_back("# Von Bedrock Client automatisch erkannt. Name=Muster (? = beliebiges Byte).");
+                lines.push_back("# Von Kairo Client automatisch erkannt. Name=Muster (? = beliebiges Byte).");
             lines.push_back(std::string(name) + "=" + pattern);
 
             std::ofstream output(paths::SignatureFile(), std::ios::trunc);
@@ -321,7 +321,7 @@ namespace bc::game::discovery
         void WriteDiagnosis()
         {
             std::ofstream out(paths::DataDirectory() / L"diagnose.txt", std::ios::trunc);
-            out << "Bedrock Client Diagnose\n";
+            out << "Kairo Client Diagnose\n";
             out << "Kandidaten: " << g_candidateCount << "\n";
             out << DescribeModule() << "\n";
 

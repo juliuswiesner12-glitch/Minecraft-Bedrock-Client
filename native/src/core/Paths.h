@@ -16,6 +16,6 @@ namespace bc::paths
     // Optionale Datei mit eigenen Signaturen (überschreibt die eingebauten, siehe game/Signatures.h).
     std::filesystem::path SignatureFile();
 
-    // Einstellungen der WPF-App (wir lesen daraus nur die Akzentfarbe).
+    // Einstellungen der WPF-App (wir lesen daraus nur Akzentfarbe und Sprache, siehe core/AppSettings.h).
     std::filesystem::path AppSettingsFile();
 }

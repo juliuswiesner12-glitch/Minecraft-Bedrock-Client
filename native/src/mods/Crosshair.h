@@ -10,7 +10,9 @@ namespace bc::mods
     class Crosshair final : public Mod
     {
     public:
-        Crosshair() : Mod("crosshair", "Fadenkreuz", "Eigenes Fadenkreuz mit Form, Größe und Farbe nach Wahl.") {}
+        Crosshair() : Mod("crosshair", {"Crosshair", "Fadenkreuz"},
+                                  {"Your own crosshair with the shape, size and color you like.",
+                                   "Eigenes Fadenkreuz mit Form, Größe und Farbe nach Wahl."}) {}
 
         Category GetCategory() const override { return Category::Visual; }
 

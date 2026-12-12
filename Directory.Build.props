@@ -13,8 +13,8 @@
          Starten lässt sich die App trotzdem nur unter Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
 
-    <Company>BedrockClient</Company>
-    <Product>Bedrock Client</Product>
+    <Company>Kairo</Company>
+    <Product>Kairo Client</Product>
     <Version>0.1.0</Version>
   </PropertyGroup>
 </Project>

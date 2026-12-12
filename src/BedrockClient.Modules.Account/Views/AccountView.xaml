@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:BedrockClient.Modules.Account.ViewModels"
              xmlns:conv="clr-namespace:BedrockClient.UI.Converters;assembly=BedrockClient.UI"
+             xmlns:loc="clr-namespace:BedrockClient.UI.Localization;assembly=BedrockClient.UI"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:AccountViewModel}"
              d:DesignWidth="900" d:DesignHeight="800">
@@ -21,9 +22,9 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="40,32,40,40" MaxWidth="900" HorizontalAlignment="Left">
 
-            <TextBlock Text="Konto" Style="{DynamicResource PageTitleText}" />
+            <TextBlock Text="{loc:Tr Account.Title}" Style="{DynamicResource PageTitleText}" />
             <TextBlock Margin="0,6,0,0" Style="{DynamicResource BodyText}"
-                       Text="Mit einem Konto kannst du später Premium-Funktionen freischalten und Einstellungen geräteübergreifend nutzen." />
+                       Text="{loc:Tr Account.Subtitle}" />
 
             <!-- Meldungen -->
             <Border Margin="0,20,0,0" Padding="14,10" CornerRadius="6" MaxWidth="420" HorizontalAlignment="Left"
@@ -41,12 +42,12 @@
             <Border Margin="0,24,0,0" Width="420" HorizontalAlignment="Left" Style="{DynamicResource CardStyle}"
                     Visibility="{Binding IsSignInMode, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
-                    <TextBlock Text="Anmelden" Style="{DynamicResource SectionTitleText}" />
+                    <TextBlock Text="{loc:Tr Account.SignIn}" Style="{DynamicResource SectionTitleText}" />
 
-                    <TextBlock Text="E-Mail oder Benutzername" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{loc:Tr Account.Login}" Style="{StaticResource FieldLabel}" />
                     <TextBox Text="{Binding Login, UpdateSourceTrigger=PropertyChanged}" />
 
-                    <TextBlock Text="Passwort" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{loc:Tr Account.Password}" Style="{StaticResource FieldLabel}" />
                     <PasswordBox x:Name="SignInPassword" PasswordChanged="OnSignInPasswordChanged">
                         <PasswordBox.InputBindings>
                             <KeyBinding Key="Enter" Command="{Binding SignInCommand}" />
@@ -54,15 +55,15 @@
                     </PasswordBox>
 
                     <CheckBox Margin="0,16,0,0" IsChecked="{Binding RememberMe}" Style="{DynamicResource ToggleSwitchStyle}">
-                        <TextBlock Margin="10,0,0,0" Text="Angemeldet bleiben" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
+                        <TextBlock Margin="10,0,0,0" Text="{loc:Tr Account.RememberMe}" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
                     </CheckBox>
 
-                    <Button Margin="0,20,0,0" HorizontalAlignment="Stretch" Content="Anmelden"
+                    <Button Margin="0,20,0,0" HorizontalAlignment="Stretch" Content="{loc:Tr Account.SignIn}"
                             Style="{DynamicResource PrimaryButton}" Command="{Binding SignInCommand}" />
 
                     <StackPanel Margin="0,16,0,0" Orientation="Horizontal">
-                        <TextBlock Text="Noch kein Konto?" Style="{DynamicResource CaptionText}" VerticalAlignment="Center" />
-                        <Button Margin="8,0,0,0" Padding="10,4" Content="Registrieren"
+                        <TextBlock Text="{loc:Tr Account.NoAccount}" Style="{DynamicResource CaptionText}" VerticalAlignment="Center" />
+                        <Button Margin="8,0,0,0" Padding="10,4" Content="{loc:Tr Account.Register}"
                                 Style="{DynamicResource SecondaryButton}" Command="{Binding ShowRegisterCommand}" />
                     </StackPanel>
                 </StackPanel>
@@ -72,18 +73,18 @@
             <Border Margin="0,24,0,0" Width="420" HorizontalAlignment="Left" Style="{DynamicResource CardStyle}"
                     Visibility="{Binding IsRegisterMode, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
-                    <TextBlock Text="Konto erstellen" Style="{DynamicResource SectionTitleText}" />
+                    <TextBlock Text="{loc:Tr Account.CreateAccount}" Style="{DynamicResource SectionTitleText}" />
 
-                    <TextBlock Text="Benutzername (3–16 Zeichen, A–Z, 0–9, _)" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{loc:Tr Account.UsernameLabel}" Style="{StaticResource FieldLabel}" />
                     <TextBox Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
 
-                    <TextBlock Text="E-Mail" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{loc:Tr Account.Email}" Style="{StaticResource FieldLabel}" />
                     <TextBox Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" />
 
-                    <TextBlock Text="Passwort (mind. 8 Zeichen, Buchstabe und Ziffer)" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{loc:Tr Account.PasswordLabel}" Style="{StaticResource FieldLabel}" />
                     <PasswordBox x:Name="RegisterPassword" PasswordChanged="OnRegisterPasswordChanged" />
 
-                    <TextBlock Text="Passwort wiederholen" Style="{StaticResource FieldLabel}" />
+                    <TextBlock Text="{loc:Tr Account.PasswordRepeat}" Style="{StaticResource FieldLabel}" />
                     <PasswordBox x:Name="RegisterPasswordRepeat" PasswordChanged="OnRegisterPasswordRepeatChanged">
                         <PasswordBox.InputBindings>
                             <KeyBinding Key="Enter" Command="{Binding RegisterCommand}" />
@@ -91,15 +92,15 @@
                     </PasswordBox>
 
                     <CheckBox Margin="0,16,0,0" IsChecked="{Binding RememberMe}" Style="{DynamicResource ToggleSwitchStyle}">
-                        <TextBlock Margin="10,0,0,0" Text="Angemeldet bleiben" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
+                        <TextBlock Margin="10,0,0,0" Text="{loc:Tr Account.RememberMe}" Style="{DynamicResource BaseText}" VerticalAlignment="Center" />
                     </CheckBox>
 
-                    <Button Margin="0,20,0,0" HorizontalAlignment="Stretch" Content="Konto erstellen"
+                    <Button Margin="0,20,0,0" HorizontalAlignment="Stretch" Content="{loc:Tr Account.CreateAccount}"
                             Style="{DynamicResource PrimaryButton}" Command="{Binding RegisterCommand}" />
 
                     <StackPanel Margin="0,16,0,0" Orientation="Horizontal">
-                        <TextBlock Text="Schon registriert?" Style="{DynamicResource CaptionText}" VerticalAlignment="Center" />
-                        <Button Margin="8,0,0,0" Padding="10,4" Content="Anmelden"
+                        <TextBlock Text="{loc:Tr Account.AlreadyRegistered}" Style="{DynamicResource CaptionText}" VerticalAlignment="Center" />
+                        <Button Margin="8,0,0,0" Padding="10,4" Content="{loc:Tr Account.SignIn}"
                                 Style="{DynamicResource SecondaryButton}" Command="{Binding ShowSignInCommand}" />
                     </StackPanel>
                 </StackPanel>
@@ -109,7 +110,7 @@
             <StackPanel Visibility="{Binding IsProfileMode, Converter={StaticResource BoolToVisibility}}">
                 <Border Margin="0,24,0,0" Style="{DynamicResource CardStyle}">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Abmelden"
+                        <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="{loc:Tr Account.SignOut}"
                                 Style="{DynamicResource SecondaryButton}" Command="{Binding SignOutCommand}" />
                         <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource AccentSubtleBrush}">
                             <TextBlock Text="&#xE77B;" FontSize="22" Style="{DynamicResource IconText}" Foreground="{DynamicResource AccentBrush}" />
@@ -120,21 +121,22 @@
                                 <Border Margin="10,0,0,0" Padding="8,2" CornerRadius="4" VerticalAlignment="Center"
                                         Background="{DynamicResource AccentBrush}"
                                         Visibility="{Binding IsPremium, Converter={StaticResource BoolToVisibility}}">
-                                    <TextBlock Text="PREMIUM" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
+                                    <TextBlock Text="{loc:Tr Common.Premium}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}" />
                                 </Border>
                             </StackPanel>
                             <TextBlock Margin="0,2,0,0" Text="{Binding ProfileEmail}" Style="{DynamicResource CaptionText}" />
                             <TextBlock Margin="0,2,0,0" Style="{DynamicResource CaptionText}">
-                                <Run Text="Dabei seit" /> <Run Text="{Binding MemberSince, Mode=OneWay}" />
+                                <Run Text="{loc:Tr Account.MemberSince}" /> <Run Text="{Binding MemberSince, Mode=OneWay}" />
                             </TextBlock>
                         </StackPanel>
                     </DockPanel>
                 </Border>
 
-                <TextBlock Margin="0,28,0,6" Text="Pakete" Style="{DynamicResource SectionTitleText}" />
+                <TextBlock Margin="0,28,0,6" Text="{loc:Tr Account.Plans}" Style="{DynamicResource SectionTitleText}" />
                 <TextBlock Margin="0,0,0,12" Style="{DynamicResource CaptionText}" TextWrapping="Wrap"
                            Visibility="{Binding IsDemoPurchase, Converter={StaticResource BoolToVisibility}}"
-                           Text="Demo-Modus: Es gibt noch keinen Zahlungsanbieter. Ein Wechsel ist sofort aktiv und kostet nichts." />
+                           Text="{loc:Tr Account.DemoHint}" />
+
 
                 <ItemsControl ItemsSource="{Binding Plans}">
                     <ItemsControl.ItemsPanel>

@@ -9,5 +9,7 @@
         <ResourceDictionary Source="pack://application:,,,/BedrockClient.UI;component/Themes/Styles/Accent.xaml" />
         <ResourceDictionary Source="pack://application:,,,/BedrockClient.UI;component/Themes/Styles/Typography.xaml" />
         <ResourceDictionary Source="pack://application:,,,/BedrockClient.UI;component/Themes/Styles/Controls.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/BedrockClient.UI;component/Themes/Styles/Brand.xaml" />
+
     </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

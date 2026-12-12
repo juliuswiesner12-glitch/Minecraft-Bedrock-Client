@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using System.Reflection;
 using BedrockClient.Core.Modules;
 using BedrockClient.Core.Navigation;
@@ -40,9 +41,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         // Schloss-Symbole in der Sidebar aktuell halten (Anmelden, Abmelden, Kauf).
         UpdateLocks();
         features.Changed += (_, _) => UpdateLocks();
+
+        // Sidebar-Namen nach einem Sprachwechsel neu einlesen.
+        Loc.LanguageChanged += (_, _) => RefreshTexts();
     }
 
-    public string Title => "Bedrock Client";
+    /// <summary>Fenstertitel (Taskleiste, Alt+Tab). Der Markenname wird nicht übersetzt.</summary>
+    public string Title => Loc.Get("App.Name");
 
     public string AppVersion { get; }
 
@@ -81,7 +86,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void ToggleSidebar() => _settings.Update(s => s.CompactSidebar = !s.CompactSidebar);
 
+    private void RefreshTexts()
+    {
+        foreach (var item in TopItems.Concat(BottomItems))
+        {
+            item.RefreshText();
+        }
+    }
+
     private void UpdateLocks()
+
     {
         foreach (var item in TopItems.Concat(BottomItems))
         {

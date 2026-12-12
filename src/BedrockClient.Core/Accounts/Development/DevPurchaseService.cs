@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Premium;
 
 namespace BedrockClient.Core.Accounts.Development;
@@ -27,23 +28,24 @@ public sealed class DevPurchaseService : IPurchaseService
         var session = _auth.CurrentSession;
         if (session is null)
         {
-            return new PurchaseResult(false, "Bitte melde dich zuerst an.");
+            return new PurchaseResult(false, Loc.Get("Purchase.SignInFirst"));
         }
 
         if (session.Entitlements.Tier == tier)
         {
-            return new PurchaseResult(true, "Dieses Paket ist bereits aktiv.");
+            return new PurchaseResult(true, Loc.Get("Purchase.AlreadyActive"));
         }
 
         if (!await _backend.SetTierAsync(session.Account.Id, tier, cancellationToken))
         {
-            return new PurchaseResult(false, "Konto nicht gefunden.");
+            return new PurchaseResult(false, Loc.Get("Purchase.AccountNotFound"));
         }
 
         // Wie später nach einem echten Kauf: Sitzung neu laden, um die neuen Berechtigungen zu bekommen.
         var refreshed = await _auth.RefreshSessionAsync(cancellationToken);
         return refreshed.Succeeded
-            ? new PurchaseResult(true, $"{PlanCatalog.Get(tier).DisplayName} ist jetzt aktiv (Demo, keine Zahlung).")
-            : new PurchaseResult(false, refreshed.Message ?? "Berechtigungen konnten nicht geladen werden.");
+            ? new PurchaseResult(true, Loc.Format("Purchase.Activated", PlanCatalog.Get(tier).DisplayName))
+            : new PurchaseResult(false, refreshed.Message ?? Loc.Get("Purchase.EntitlementsFailed")
+);
     }
 }

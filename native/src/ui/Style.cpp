@@ -1,11 +1,9 @@
 #include "ui/Style.h"
 
-#include "core/Paths.h"
+#include "core/AppSettings.h"
 
 #include <windows.h>
 
-#include <fstream>
-#include <sstream>
 #include <string>
 
 namespace bc::ui
@@ -14,25 +12,20 @@ namespace bc::ui
     {
         ImVec4 g_accent(0.239f, 0.863f, 0.518f, 1.0f); // #3DDC84 – Standard der App
 
-        // Liest "AccentColor": "#RRGGBB" aus %AppData%\BedrockClient\settings.json.
-        // Absichtlich ganz simpel (kein JSON-Parser): Klappt es nicht, bleibt das Standard-Grün.
+        // Liest "accentColor": "#RRGGBB" aus %AppData%\BedrockClient\settings.json.
+        // Klappt es nicht, bleibt das Standard-Grün.
+        // (Früher wurde hier nach "AccentColor" gesucht – die App schreibt den Namen aber klein,
+        //  deshalb blieb das Menü immer grün. app::ReadSetting ignoriert Groß-/Kleinschreibung.)
         void LoadAccentFromAppSettings()
         {
-            std::ifstream file(paths::AppSettingsFile());
-            std::stringstream buffer;
-            buffer << file.rdbuf();
-            const std::string text = buffer.str();
-
-            const auto key = text.find("\"AccentColor\"");
-            if (key == std::string::npos)
-                return;
-            const auto hash = text.find('#', key);
-            if (hash == std::string::npos || hash + 7 > text.size())
+            const std::string value = app::ReadSetting("accentColor");
+            if (value.size() != 7 || value[0] != '#')
                 return;
 
             try
             {
-                const unsigned long rgb = std::stoul(text.substr(hash + 1, 6), nullptr, 16);
+                const unsigned long rgb = std::stoul(value.substr(1, 6), nullptr, 16);
+
                 g_accent = ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, 1.0f);
             }
             catch (...)

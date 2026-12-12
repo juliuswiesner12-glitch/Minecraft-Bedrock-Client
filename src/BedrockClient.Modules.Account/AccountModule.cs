@@ -1,3 +1,4 @@
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Modules;
 using BedrockClient.Core.Navigation;
 using BedrockClient.Modules.Account.ViewModels;
@@ -20,7 +21,7 @@ public sealed class AccountModule : IModule
 
     public string Id => ModuleId;
 
-    public string DisplayName => "Konto";
+    public string DisplayName => Loc.Get("Nav.Account");
 
     public string IconGlyph => ""; // Contact
 

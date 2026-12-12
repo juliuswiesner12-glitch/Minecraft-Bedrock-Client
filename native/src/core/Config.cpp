@@ -51,7 +51,7 @@ namespace bc
         temp += L".tmp";
         {
             std::ofstream output(temp, std::ios::trunc);
-            output << "# Einstellungen der Bedrock-Client-Mods. Wird vom Mod-Menü geschrieben.\n";
+            output << "# Einstellungen der Kairo-Client-Mods. Wird vom Mod-Menü geschrieben.\n";
             for (const auto& [key, value] : m_values)
                 output << key << '=' << value << '\n';
         }

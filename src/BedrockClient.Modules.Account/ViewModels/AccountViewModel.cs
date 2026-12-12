@@ -1,5 +1,5 @@
-using System.Globalization;
 using BedrockClient.Core.Accounts;
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Navigation;
 using BedrockClient.Core.Premium;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -26,8 +26,6 @@ public enum AccountPageMode
 /// </remarks>
 public sealed partial class AccountViewModel : ObservableObject, INavigationAware
 {
-    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
-
     private readonly IAuthService _auth;
     private readonly IPurchaseService _purchases;
 
@@ -138,7 +136,7 @@ public sealed partial class AccountViewModel : ObservableObject, INavigationAwar
     {
         if (!string.Equals(Password, PasswordRepeat, StringComparison.Ordinal))
         {
-            ErrorMessage = "Die beiden Passwörter stimmen nicht überein.";
+            ErrorMessage = Loc.Get("Account.PasswordMismatch");
             return;
         }
 
@@ -147,7 +145,7 @@ public sealed partial class AccountViewModel : ObservableObject, INavigationAwar
             var result = await _auth.RegisterAsync(new RegisterRequest(Username, Email, Password), RememberMe);
             if (result.Succeeded)
             {
-                InfoMessage = "Willkommen! Dein Konto wurde erstellt.";
+                InfoMessage = Loc.Get("Account.Welcome");
             }
             else
             {
@@ -238,7 +236,7 @@ public sealed partial class AccountViewModel : ObservableObject, INavigationAwar
         Mode = AccountPageMode.Profile;
         ProfileName = session.Account.Username;
         ProfileEmail = session.Account.Email;
-        MemberSince = session.Account.CreatedAt.ToLocalTime().ToString("d. MMMM yyyy", German);
+        MemberSince = session.Account.CreatedAt.ToLocalTime().ToString(Loc.Get("Format.Date"), Loc.Culture);
         TierName = PlanCatalog.Get(session.Entitlements.Tier).DisplayName;
         IsPremium = session.Entitlements.Tier != SubscriptionTier.Free;
         Plans = PlanCatalog.All
@@ -261,8 +259,10 @@ public sealed class PlanCardViewModel(PlanInfo plan, bool isCurrent, bool isDemo
     public bool IsCurrent { get; } = isCurrent;
 
     public string ActionText => IsCurrent
-        ? "Aktuelles Paket"
-        : plan.Tier == SubscriptionTier.Free
-            ? "Zu Free wechseln" + (isDemo ? " (Demo)" : string.Empty)
-            : $"{plan.DisplayName} holen" + (isDemo ? " (Demo)" : string.Empty);
+        ? Loc.Get("Account.Plan.Current")
+        : (plan.Tier == SubscriptionTier.Free
+              ? Loc.Get("Account.Plan.SwitchToFree")
+              : Loc.Format("Account.Plan.Get", plan.DisplayName))
+          + (isDemo ? Loc.Get("Account.Plan.DemoSuffix") : string.Empty);
+
 }

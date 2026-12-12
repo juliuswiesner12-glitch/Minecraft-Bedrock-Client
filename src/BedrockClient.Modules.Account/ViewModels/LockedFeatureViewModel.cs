@@ -1,4 +1,5 @@
 using BedrockClient.Core.Accounts;
+using BedrockClient.Core.Localization;
 using BedrockClient.Core.Modules;
 using BedrockClient.Core.Navigation;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -24,11 +25,10 @@ public sealed partial class LockedFeatureViewModel : ObservableObject, ILockedFe
     [ObservableProperty]
     public partial string ModuleIcon { get; set; } = string.Empty;
 
-    public string Hint => _auth.IsSignedIn
-        ? "Mit Premium schaltest du diese Funktion frei."
-        : "Melde dich an und hol dir Premium, um diese Funktion freizuschalten.";
+    public string Hint => Loc.Get(_auth.IsSignedIn ? "Locked.HintSignedIn" : "Locked.HintSignedOut");
 
-    public string ButtonText => _auth.IsSignedIn ? "Premium ansehen" : "Anmelden";
+    public string ButtonText => Loc.Get(_auth.IsSignedIn ? "Locked.ViewPremium" : "Account.SignIn");
+
 
     public void Show(IModule lockedModule)
     {

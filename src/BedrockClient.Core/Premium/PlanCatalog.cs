@@ -1,3 +1,5 @@
+using BedrockClient.Core.Localization;
+
 namespace BedrockClient.Core.Premium;
 
 /// <summary>Beschreibung eines Abo-Pakets für die Anzeige in der App.</summary>
@@ -20,24 +22,36 @@ public sealed record PlanInfo(
 /// Solange es keinen echten Server gibt, steht die Zuordnung "Stufe → Funktionen" hier.
 /// Der Entwicklungs-Server nutzt sie, um <see cref="Entitlements"/> auszustellen.
 /// Später liefert der echte Server diese Liste, und diese Klasse dient nur noch als Anzeige-Vorlage.
+/// Die Texte werden bei jedem Zugriff in der aktuellen Sprache erzeugt (siehe <see cref="Loc"/>).
 /// </remarks>
 public static class PlanCatalog
 {
-    public static PlanInfo Free { get; } = new(
+    private static readonly IReadOnlySet<string> FreeFeatures = new HashSet<string>();
+
+    private static readonly IReadOnlySet<string> PremiumFeatures =
+        new HashSet<string> { FeatureKeys.AdvancedStatistics, FeatureKeys.CustomThemes };
+
+    public static PlanInfo Free => new(
         SubscriptionTier.Free,
         "Free",
-        "Kostenlos",
-        ["Dashboard und Einstellungen", "Alle Themes und Akzentfarben", "Spätere Grundfunktionen"],
-        new HashSet<string>());
+        Loc.Get("Plan.Free.Price"),
+        [Loc.Get("Plan.Free.Highlight1"), Loc.Get("Plan.Free.Highlight2"), Loc.Get("Plan.Free.Highlight3")],
+        FreeFeatures);
 
-    public static PlanInfo Premium { get; } = new(
+    public static PlanInfo Premium => new(
         SubscriptionTier.Premium,
         "Premium",
-        "Preis folgt",
-        ["Alles aus Free", "Erweiterte Statistiken", "Eigene Themes (geplant)", "Unterstützt die Entwicklung"],
-        new HashSet<string> { FeatureKeys.AdvancedStatistics, FeatureKeys.CustomThemes });
+        Loc.Get("Plan.Premium.Price"),
+        [
+            Loc.Get("Plan.Premium.Highlight1"),
+            Loc.Get("Plan.Premium.Highlight2"),
+            Loc.Get("Plan.Premium.Highlight3"),
+            Loc.Get("Plan.Premium.Highlight4"),
+        ],
+        PremiumFeatures);
 
-    public static IReadOnlyList<PlanInfo> All { get; } = [Free, Premium];
+    public static IReadOnlyList<PlanInfo> All => [Free, Premium];
+
 
     public static PlanInfo Get(SubscriptionTier tier) => All.First(p => p.Tier == tier);
 }
