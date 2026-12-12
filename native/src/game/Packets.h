@@ -91,6 +91,9 @@ namespace bc::game::packets
     // false, wenn das nicht ging (dann ist out leer).
     bool Serialize(const void* packet, std::string& out);
 
+    // Für Diagnose-Dateien: wie oft die Sende-Hooks liefen (zeigt, ob sie die richtigen Stellen treffen).
+    std::string SendStatistics();
+
     // Für Diagnose-Dateien: was wurde gefunden, wie viele Hooks, Selbsttest.
     std::string Describe();
 }

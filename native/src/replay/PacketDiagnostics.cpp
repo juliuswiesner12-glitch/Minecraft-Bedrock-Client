@@ -277,6 +277,7 @@ namespace bc::replay::diagnostics
                 }
                 text += std::format("Vom Spiel gesendet (nur auf fremden Servern): {} Pakete, {} (davon über write(ctx): {})\n",
                                     count, Megabytes(bytes), g_sentWithContext.load());
+                text += game::packets::SendStatistics();
                 for (const int id : game::packets::kObservedSentIds)
                     text += std::format("  {:>4}  {:<44} {:>9}\n", id, game::packets::Name(id), g_sent.counts[id].load());
                 text += "\n";
