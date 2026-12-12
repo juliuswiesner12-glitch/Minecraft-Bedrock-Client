@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,12 @@ namespace bc::game
 
     // Alle Fundstellen eines Musters (höchstens "limit"). Leer bei ungültigem Muster.
     std::vector<void*> FindAll(const std::string& pattern, size_t limit);
+
+    // Für die Diagnose: Text (mit abschließender 0) in den Daten von Minecraft suchen ...
+    std::vector<const void*> FindString(const char* text, size_t limit);
+    // ... und Stellen im Code, die per "lea reg, [rip+...]" darauf zeigen.
+    std::vector<const void*> FindRipReferences(const void* target, size_t limit);
+    uintptr_t ModuleBase();
 
     // Liegt die Adresse im Programmcode von Minecraft (und ist lesbar)?
     bool IsCodeAddress(const void* address, size_t length);

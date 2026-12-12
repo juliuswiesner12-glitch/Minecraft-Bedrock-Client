@@ -127,10 +127,9 @@ namespace bc::game
             const uint8_t* end;
         };
 
-        // Lesbare Bereiche mit ausführbarem Code in Minecraft.exe (Abschnitt ".text").
-        const std::vector<Range>& CodeRanges()
+        // Lesbare Bereiche von Minecraft.exe: Code (".text") oder Daten (alle anderen Abschnitte).
+        std::vector<Range> ReadableRanges(bool code)
         {
-            static const std::vector<Range> ranges = []
             {
                 std::vector<Range> result;
                 auto* base = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
@@ -146,7 +145,7 @@ namespace bc::game
                 const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
                 for (WORD s = 0; s < nt->FileHeader.NumberOfSections; ++s, ++section)
                 {
-                    if (!(section->Characteristics & IMAGE_SCN_MEM_EXECUTE))
+                    if (((section->Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0) != code)
                         continue;
                     const uint8_t* cursor = base + section->VirtualAddress;
                     const uint8_t* sectionEnd = cursor + section->Misc.VirtualSize;
@@ -168,7 +167,18 @@ namespace bc::game
                     }
                 }
                 return result;
-            }();
+            }
+        }
+
+        const std::vector<Range>& CodeRanges()
+        {
+            static const std::vector<Range> ranges = ReadableRanges(true);
+            return ranges;
+        }
+
+        const std::vector<Range>& DataRanges()
+        {
+            static const std::vector<Range> ranges = ReadableRanges(false);
             return ranges;
         }
 
@@ -235,6 +245,55 @@ namespace bc::game
             return 0;
         return Scan(*pattern, limit, firstMatch);
     }
+
+    std::vector<const void*> FindString(const char* text, size_t limit)
+    {
+        std::vector<const void*> result;
+        const size_t length = std::strlen(text) + 1; // mit abschließender 0
+        for (const Range& range : DataRanges())
+        {
+            for (const uint8_t* cursor = range.begin; cursor + length <= range.end; ++cursor)
+            {
+                cursor = static_cast<const uint8_t*>(
+                    std::memchr(cursor, text[0], static_cast<size_t>(range.end - cursor) - length + 1));
+                if (!cursor)
+                    break;
+                if (std::memcmp(cursor, text, length) == 0 && (cursor == range.begin || cursor[-1] == 0))
+                {
+                    result.push_back(cursor);
+                    if (result.size() >= limit)
+                        return result;
+                }
+            }
+        }
+        return result;
+    }
+
+    std::vector<const void*> FindRipReferences(const void* target, size_t limit)
+    {
+        std::vector<const void*> result;
+        const auto goal = reinterpret_cast<intptr_t>(target);
+        for (const Range& range : CodeRanges())
+        {
+            // "lea reg, [rip+disp32]": 48/4C 8D modrm(xx000101) disp32 – disp zählt ab dem Befehlsende.
+            for (const uint8_t* p = range.begin + 3; p + 4 <= range.end; ++p)
+            {
+                int32_t disp;
+                std::memcpy(&disp, p, sizeof(disp));
+                if (reinterpret_cast<intptr_t>(p + 4) + disp != goal)
+                    continue;
+                if ((p[-3] == 0x48 || p[-3] == 0x4C) && p[-2] == 0x8D && (p[-1] & 0xC7) == 0x05)
+                {
+                    result.push_back(p - 3);
+                    if (result.size() >= limit)
+                        return result;
+                }
+            }
+        }
+        return result;
+    }
+
+    uintptr_t ModuleBase() { return reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)); }
 
     bool HasSignature(const std::string& name)
     {

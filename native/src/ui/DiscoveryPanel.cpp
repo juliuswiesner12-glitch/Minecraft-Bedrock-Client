@@ -34,7 +34,8 @@ namespace bc::ui
             ImGui::TextWrapped("Passt dieser Mod nicht zu deiner Minecraft-Version, kann der Client die Stelle selbst "
                                "finden. Das dauert eine halbe Minute:");
             ImGui::TextWrapped("1. Auf \"Erkennung starten\" klicken.\n"
-                               "2. Dieses Menü schließen, in Minecraft Einstellungen > Video öffnen.\n"
+                               "2. Kurz warten (2 Sekunden), dann dieses Menü schließen und in\n"
+                               "   Minecraft Einstellungen > Video öffnen.\n"
                                "3. Den Regler \"%s\" einmal ganz nach links und ganz nach rechts schieben.\n"
                                "4. Fertig. Hier steht dann \"Erkannt\".",
                                sliderName);
