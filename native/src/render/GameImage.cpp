@@ -175,10 +175,8 @@ float4 main(PS_INPUT input) : SV_Target
     {
         if (!frame.backBuffer || !EnsureTexture(frame))
             return false;
-        if (box)
-            frame.context->CopySubresourceRegion(m_texture, 0, 0, 0, 0, frame.backBuffer, 0, box);
-        else
-            frame.context->CopyResource(m_texture, frame.backBuffer);
+        // Gleicher Weg wie die bisherige (getestete) Lupe; box == nullptr = ganzes Bild.
+        frame.context->CopySubresourceRegion(m_texture, 0, 0, 0, 0, frame.backBuffer, 0, box);
         return true;
     }
 
