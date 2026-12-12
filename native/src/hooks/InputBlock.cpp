@@ -25,6 +25,7 @@ namespace bc::input
         std::atomic<int> g_cursorX{0};
         std::atomic<int> g_cursorY{0};
         std::atomic<bool> g_hasCursor{false};
+        std::atomic<bool> g_centerWhileOpen{false};
 
         // Kommt der Aufruf aus unserer eigenen DLL (Menü, ImGui, Keystrokes)?
         bool FromUs(void* returnAddress)
@@ -124,10 +125,19 @@ namespace bc::input
             if (!FromUs(BC_RETURN_ADDRESS()))
             {
                 NoteUse(g_usedCursor, "GetCursorPos");
-                if (Blocking() && point && g_hasCursor.load())
+                if (Blocking() && point)
                 {
-                    point->x = g_cursorX.load();
-                    point->y = g_cursorY.load();
+                    if (g_centerWhileOpen.load() && g_hasCursor.load())
+                    {
+                        point->x = g_cursorX.load();
+                        point->y = g_cursorY.load();
+                    }
+                    else
+                    {
+                        // Weit weg vom Fenster: Minecraft markiert nichts unter dem Mod-Menü.
+                        point->x = -32000;
+                        point->y = -32000;
+                    }
                     return TRUE;
                 }
             }
@@ -164,6 +174,8 @@ namespace bc::input
                 log::Info("Eingabe-Sperre: {} konnte nicht umgeleitet werden.", name);
         }
     }
+
+    void OnMenuOpened(bool gameHadMouse) { g_centerWhileOpen = gameHadMouse; }
 
     void NoteGameCursorPosition(int x, int y)
     {

@@ -308,6 +308,8 @@ namespace bc::input
 
     void SetMenuOpen(bool open)
     {
+        if (open)
+            OnMenuOpened(IsMouseCapturedByGame());
         State().menuOpen = open;
         OnMenuToggled(open);
         if (!open)

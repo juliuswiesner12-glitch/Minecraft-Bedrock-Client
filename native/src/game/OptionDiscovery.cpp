@@ -319,10 +319,11 @@ namespace bc::game::discovery
         {
             std::ofstream out(paths::DataDirectory() / L"diagnose.txt", std::ios::trunc);
             out << "Bedrock Client Diagnose\n";
-            out << "Kandidaten: " << g_candidateCount << "\n\n";
+            out << "Kandidaten: " << g_candidateCount << "\n";
+            out << DescribeModule() << "\n";
 
             const uintptr_t base = ModuleBase();
-            for (const char* name : {"gfx_gamma", "gfx_field_of_view", "options.gamma", "options.fov"})
+            for (const char* name : {"gfx_gamma", "gfx_field_of_view", "gamma", "brightness", "options.gamma", "options.fov"})
             {
                 const auto strings = FindString(name, 4);
                 out << "== " << name << ": " << strings.size() << " Fundstelle(n)\n";
@@ -367,6 +368,11 @@ namespace bc::game::discovery
         if (g_scanned)
             return;
         g_scanned = true;
+
+        {
+            const std::string module = DescribeModule();
+            log::Info("Minecraft.exe: {}", module.substr(0, module.find('\n')));
+        }
 
         std::string ids;
         for (const Family& family : kFamilies)

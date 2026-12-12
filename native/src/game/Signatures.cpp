@@ -127,47 +127,47 @@ namespace bc::game
             const uint8_t* end;
         };
 
-        // Lesbare Bereiche von Minecraft.exe: Code (".text") oder Daten (alle anderen Abschnitte).
+        constexpr DWORD kReadable = PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_READONLY | PAGE_READWRITE |
+                                    PAGE_EXECUTE_WRITECOPY | PAGE_WRITECOPY;
+        constexpr DWORD kExecutable = PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+
+        // Lesbare Bereiche von Minecraft.exe: Code oder Daten.
+        //
+        // Wichtig (gelernt bei 1.26.70): Wir richten uns nach dem tatsächlichen
+        // Speicherschutz (VirtualQuery), nicht nach den Abschnitts-Kennzeichen in
+        // der .exe. Bei 1.26.70 lieferte der alte Weg gar keinen Code, deshalb
+        // wurde keine einzige Signatur gefunden.
         std::vector<Range> ReadableRanges(bool code)
         {
-            {
-                std::vector<Range> result;
-                auto* base = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
-                if (!base)
-                    return result;
-                const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-                if (dos->e_magic != IMAGE_DOS_SIGNATURE)
-                    return result;
-                const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-                if (nt->Signature != IMAGE_NT_SIGNATURE)
-                    return result;
-
-                const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
-                for (WORD s = 0; s < nt->FileHeader.NumberOfSections; ++s, ++section)
-                {
-                    if (((section->Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0) != code)
-                        continue;
-                    const uint8_t* cursor = base + section->VirtualAddress;
-                    const uint8_t* sectionEnd = cursor + section->Misc.VirtualSize;
-
-                    // Nur Speicher lesen, der wirklich lesbar ist (sonst Absturz).
-                    while (cursor < sectionEnd)
-                    {
-                        MEMORY_BASIC_INFORMATION info{};
-                        if (!VirtualQuery(cursor, &info, sizeof(info)))
-                            break;
-                        const auto* regionEnd = static_cast<const uint8_t*>(info.BaseAddress) + info.RegionSize;
-                        if (regionEnd > sectionEnd)
-                            regionEnd = sectionEnd;
-                        const DWORD readable = PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_READONLY |
-                                               PAGE_READWRITE | PAGE_EXECUTE_WRITECOPY | PAGE_WRITECOPY;
-                        if (info.State == MEM_COMMIT && (info.Protect & readable) && !(info.Protect & PAGE_GUARD))
-                            result.push_back({cursor, regionEnd});
-                        cursor = regionEnd;
-                    }
-                }
+            std::vector<Range> result;
+            auto* base = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
+            if (!base)
                 return result;
+            const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+            if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+                return result;
+            const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+            if (nt->Signature != IMAGE_NT_SIGNATURE)
+                return result;
+
+            const uint8_t* cursor = base;
+            const uint8_t* end = base + nt->OptionalHeader.SizeOfImage;
+            while (cursor < end)
+            {
+                MEMORY_BASIC_INFORMATION info{};
+                if (!VirtualQuery(cursor, &info, sizeof(info)))
+                    break;
+                const auto* regionEnd = static_cast<const uint8_t*>(info.BaseAddress) + info.RegionSize;
+                if (regionEnd > end)
+                    regionEnd = end;
+                const bool readable = info.State == MEM_COMMIT && (info.Protect & kReadable) &&
+                                      !(info.Protect & (PAGE_GUARD | PAGE_NOACCESS));
+                const bool executable = (info.Protect & kExecutable) != 0;
+                if (readable && executable == code)
+                    result.push_back({cursor, regionEnd});
+                cursor = regionEnd;
             }
+            return result;
         }
 
         const std::vector<Range>& CodeRanges()
@@ -258,7 +258,7 @@ namespace bc::game
                     std::memchr(cursor, text[0], static_cast<size_t>(range.end - cursor) - length + 1));
                 if (!cursor)
                     break;
-                if (std::memcmp(cursor, text, length) == 0 && (cursor == range.begin || cursor[-1] == 0))
+                if (std::memcmp(cursor, text, length) == 0)
                 {
                     result.push_back(cursor);
                     if (result.size() >= limit)
@@ -291,6 +291,35 @@ namespace bc::game
             }
         }
         return result;
+    }
+
+    std::string DescribeModule()
+    {
+        std::string text;
+        size_t codeBytes = 0, dataBytes = 0;
+        for (const Range& r : CodeRanges())
+            codeBytes += static_cast<size_t>(r.end - r.begin);
+        for (const Range& r : DataRanges())
+            dataBytes += static_cast<size_t>(r.end - r.begin);
+        text += std::format("Code lesbar: {} Bereiche, {} MB. Daten lesbar: {} Bereiche, {} MB.\n", CodeRanges().size(),
+                            codeBytes / (1024 * 1024), DataRanges().size(), dataBytes / (1024 * 1024));
+
+        auto* base = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+        text += std::format("SizeOfImage {:#x}\n", nt->OptionalHeader.SizeOfImage);
+        const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+        for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section)
+        {
+            char name[9]{};
+            std::memcpy(name, section->Name, 8);
+            MEMORY_BASIC_INFORMATION info{};
+            VirtualQuery(base + section->VirtualAddress, &info, sizeof(info));
+            text += std::format("  Abschnitt {:8} RVA {:#x} Größe {:#x} Flags {:#x} Schutz {:#x} Status {:#x}\n", name,
+                                section->VirtualAddress, section->Misc.VirtualSize, section->Characteristics,
+                                info.Protect, info.State);
+        }
+        return text;
     }
 
     uintptr_t ModuleBase() { return reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)); }

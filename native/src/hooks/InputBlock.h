@@ -26,6 +26,11 @@ namespace bc::input
     // ---------------------------------------------------------------------------
     void InstallInputBlock(HMODULE self);
 
+    // Beim Öffnen des Menüs: Hält Minecraft gerade die Maus (man spielt)? Dann sieht das
+    // Spiel den Zeiger in der Mitte (keine Drehung). Sonst (Minecraft-Menü offen) sieht es
+    // ihn weit außerhalb des Fensters, damit nichts hinter dem Mod-Menü markiert wird.
+    void OnMenuOpened(bool gameHadMouse);
+
     // Von HookedSetCursorPos: wohin Minecraft den Zeiger gesetzt hat.
     void NoteGameCursorPosition(int x, int y);
 }

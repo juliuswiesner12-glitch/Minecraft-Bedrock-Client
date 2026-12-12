@@ -51,6 +51,8 @@ namespace bc::game
     // ... und Stellen im Code, die per "lea reg, [rip+...]" darauf zeigen.
     std::vector<const void*> FindRipReferences(const void* target, size_t limit);
     uintptr_t ModuleBase();
+    // Für die Diagnose: Abschnitte und lesbare Bereiche von Minecraft.exe.
+    std::string DescribeModule();
 
     // Liegt die Adresse im Programmcode von Minecraft (und ist lesbar)?
     bool IsCodeAddress(const void* address, size_t length);
