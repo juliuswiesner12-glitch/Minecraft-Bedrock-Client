@@ -75,11 +75,15 @@ add_library(BedrockClientMods SHARED
     src/hooks/RenderHook.cpp
     src/hooks/InputHook.cpp
     src/mods/ModManager.cpp
+    src/mods/ClockHud.cpp
+    src/mods/ColorFilter.cpp
     src/mods/CpsCounter.cpp
+    src/mods/Crosshair.cpp
     src/mods/Keystrokes.cpp
     src/mods/FpsCounter.cpp
     src/mods/Fullbright.cpp
     src/mods/MenuButton.cpp
+    src/mods/SessionTimer.cpp
     src/mods/Zoom.cpp
     src/render/GameImage.cpp
     src/ui/ModMenu.cpp

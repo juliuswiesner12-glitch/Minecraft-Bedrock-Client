@@ -8,11 +8,15 @@
 #include "ui/Widgets.h"
 
 #include <algorithm>
+#include "mods/ClockHud.h"
+#include "mods/ColorFilter.h"
 #include "mods/CpsCounter.h"
+#include "mods/Crosshair.h"
 #include "mods/FpsCounter.h"
 #include "mods/Fullbright.h"
 #include "mods/Keystrokes.h"
 #include "mods/MenuButton.h"
+#include "mods/SessionTimer.h"
 #include "mods/Zoom.h"
 
 namespace bc::mods
@@ -26,8 +30,12 @@ namespace bc::mods
             list.push_back(std::make_unique<Keystrokes>());
             list.push_back(std::make_unique<CpsCounter>());
             list.push_back(std::make_unique<FpsCounter>());
+            list.push_back(std::make_unique<ClockHud>());
+            list.push_back(std::make_unique<SessionTimer>());
             list.push_back(std::make_unique<Fullbright>());
             list.push_back(std::make_unique<Zoom>());
+            list.push_back(std::make_unique<Crosshair>());
+            list.push_back(std::make_unique<ColorFilter>());
             list.push_back(std::make_unique<MenuButton>());
             return list;
         }
