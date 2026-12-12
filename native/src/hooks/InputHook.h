@@ -21,6 +21,11 @@ namespace bc::input
     // Ist die Taste gerade gedrückt? (Nur, wenn Minecraft aktiv ist.)
     bool IsKeyDown(int virtualKey);
 
+    // Hält Minecraft gerade die Maus fest (= man spielt, kein Menü offen)?
+    // Erkennt das daran, dass Minecraft den Mauszeiger laufend in die Mitte setzt
+    // (SetCursorPos) oder ihn im Fenster einsperrt (ClipCursor).
+    bool IsMouseCapturedByGame();
+
     // Anzahl echter Klicks in der letzten Sekunde.
     int ClicksPerSecond(MouseButton button);
 
@@ -30,6 +35,9 @@ namespace bc::input
     // Muss im Zeichen-Thread vor jedem ImGui-Frame aufgerufen werden.
     // Gibt die gesammelten Fenster-Nachrichten an ImGui weiter (siehe InputHook.cpp).
     void FlushToImGui();
+
+    // Öffnet bzw. schließt das Mod-Menü (wie Taste K).
+    void SetMenuOpen(bool open);
 
     // Gibt die Maus frei bzw. lässt Minecraft sie wieder einfangen.
     void OnMenuToggled(bool open);

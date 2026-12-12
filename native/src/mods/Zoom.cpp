@@ -1,104 +1,132 @@
 #include "mods/Zoom.h"
 
 #include "core/State.h"
+#include "game/GameHooks.h"
+#include "game/OptionDiscovery.h"
+#include "game/Signatures.h"
+#include "ui/DiscoveryPanel.h"
 #include "hooks/InputHook.h"
-#include "ui/KeyNames.h"
-
-#include <imgui_impl_dx11.h>
+#include "ui/Style.h"
+#include "ui/Widgets.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <format>
 
 namespace bc::mods
 {
     namespace
     {
-        // Manche Bildformate sind "typlos" und lassen sich so nicht direkt lesen.
-        DXGI_FORMAT ReadableFormat(DXGI_FORMAT format)
+        constexpr const char* kFovSignature = "LevelRendererPlayer::getFov";
+
+        // ------------------------------------------------------------------
+        // Hook auf LevelRendererPlayer::getFov
+        //
+        // Minecraft fragt mehrmals pro Bild "wie groß ist das Sichtfeld?".
+        // Wir rufen das Original auf und teilen das Ergebnis durch die
+        // Zoom-Stärke. Läuft im Zeichen-Thread von Minecraft, deshalb nur atomics.
+        // ------------------------------------------------------------------
+        using GetFovFn = float (*)(void*, float, void*, void*);
+        GetFovFn g_originalGetFov = nullptr;
+
+        std::atomic<bool> g_fovUsable{false}; // Hook gesetzt und bisher plausibel
+        std::atomic<float> g_fovDivisor{1.0f};
+        std::atomic<int> g_badValues{0};
+
+        float GetFovDetour(void* self, float partialTicks, void* a3, void* a4)
         {
-            switch (format)
+            const float fov = g_originalGetFov(self, partialTicks, a3, a4);
+            if (!g_fovUsable.load(std::memory_order_relaxed))
+                return fov;
+
+            // Ein Sichtfeld liegt zwischen ein paar und 180 Grad. Alles andere heißt:
+            // Wir haben die falsche Funktion erwischt. Dann nichts mehr verändern.
+            if (!(fov > 1.0f && fov < 180.0f))
             {
-            case DXGI_FORMAT_R8G8B8A8_TYPELESS: return DXGI_FORMAT_R8G8B8A8_UNORM;
-            case DXGI_FORMAT_B8G8R8A8_TYPELESS: return DXGI_FORMAT_B8G8R8A8_UNORM;
-            case DXGI_FORMAT_R10G10B10A2_TYPELESS: return DXGI_FORMAT_R10G10B10A2_UNORM;
-            case DXGI_FORMAT_R16G16B16A16_TYPELESS: return DXGI_FORMAT_R16G16B16A16_FLOAT;
-            default: return format;
+                if (g_badValues.fetch_add(1) + 1 >= 5)
+                {
+                    g_fovUsable = false;
+                    game::Disable(kFovSignature, std::format("unplausibles Sichtfeld ({}). Zoom nutzt jetzt die Lupe.", fov));
+                }
+                return fov;
             }
+            g_badValues = 0;
+            game::ReportHealthy();
+
+            const float divisor = g_fovDivisor.load(std::memory_order_relaxed);
+            return divisor > 1.001f ? fov / divisor : fov;
         }
 
-        // Das Spielbild hat oft einen Alpha-Wert von 0 ("durchsichtig"). ImGui würde
-        // es dann unsichtbar zeichnen. Deshalb schalten wir für unser Bild das
-        // Überblenden kurz aus und danach wieder ein.
-        ID3D11BlendState* g_opaqueBlend = nullptr;
+        // ------------------------------------------------------------------
+        // Ersatz: Hook auf den Getter der Einstellung "Sichtfeld" (Regler 30 – 110).
+        // Wird benutzt, wenn getFov nicht gefunden wurde, aber die automatische
+        // Erkennung (game/OptionDiscovery.h) den Getter gespeichert hat.
+        // ------------------------------------------------------------------
+        constexpr const char* kFovOptionSignature = "Options::getFieldOfView";
+        using GetOptionFn = float (*)(void*);
+        GetOptionFn g_originalFovOption = nullptr;
+        std::atomic<bool> g_fovOptionUsable{false};
 
-        void SetOpaqueBlend(const ImDrawList*, const ImDrawCmd*)
+        float FovTransform(float fov)
         {
-            auto* state = static_cast<ImGui_ImplDX11_RenderState*>(ImGui::GetPlatformIO().Renderer_RenderState);
-            if (!state)
-                return;
-            if (!g_opaqueBlend)
+            const float divisor = g_fovDivisor.load(std::memory_order_relaxed);
+            return divisor > 1.001f ? fov / divisor : fov;
+        }
+
+        float FovOptionDetour(void* options)
+        {
+            const float fov = g_originalFovOption(options);
+            if (!g_fovOptionUsable.load(std::memory_order_relaxed))
+                return fov;
+            if (!(fov > 1.0f && fov < 180.0f))
             {
-                D3D11_BLEND_DESC desc{};
-                desc.RenderTarget[0].BlendEnable = FALSE;
-                desc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
-                state->Device->CreateBlendState(&desc, &g_opaqueBlend);
+                if (g_badValues.fetch_add(1) + 1 >= 5)
+                {
+                    g_fovOptionUsable = false;
+                    game::Disable(kFovOptionSignature, std::format("unplausibles Sichtfeld ({}). Zoom nutzt jetzt die Lupe.", fov));
+                }
+                return fov;
             }
-            const float factor[4] = {0, 0, 0, 0};
-            state->DeviceContext->OMSetBlendState(g_opaqueBlend, factor, 0xFFFFFFFF);
+            g_badValues = 0;
+            game::ReportHealthy();
+            return FovTransform(fov);
         }
     }
 
-    Zoom::~Zoom() { ReleaseTexture(); }
-
-    void Zoom::ReleaseTexture()
+    void Zoom::InstallHooks()
     {
-        if (m_view) m_view->Release();
-        if (m_texture) m_texture->Release();
-        m_view = nullptr;
-        m_texture = nullptr;
-        m_width = m_height = 0;
+        game::discovery::SetTransform(game::discovery::Target::FieldOfView, &FovTransform);
+
+        if (game::CreateHook(kFovSignature, "Echter Zoom (FOV)", reinterpret_cast<void*>(&GetFovDetour),
+                             reinterpret_cast<void**>(&g_originalGetFov)))
+        {
+            g_fovUsable = true;
+            return;
+        }
+
+        // Ersatz nur, wenn die automatische Erkennung schon einmal etwas gespeichert hat.
+        if (game::HasSignature(kFovOptionSignature) &&
+            game::CreateHook(kFovOptionSignature, "Echter Zoom (Sichtfeld-Einstellung)",
+                             reinterpret_cast<void*>(&FovOptionDetour), reinterpret_cast<void**>(&g_originalFovOption)))
+            g_fovOptionUsable = true;
     }
 
-    bool Zoom::EnsureTexture(const render::FrameContext& frame)
+    bool Zoom::UsesFov() const
     {
-        if (m_texture && m_width == frame.width && m_height == frame.height && m_format == frame.format &&
-            m_device == frame.device)
-            return true;
+        return m_mode == Automatic && (g_fovUsable.load() || g_fovOptionUsable.load() ||
+                                       game::discovery::IsActive(game::discovery::Target::FieldOfView));
+    }
 
-        ReleaseTexture();
-        if (g_opaqueBlend)
-        {
-            g_opaqueBlend->Release(); // gehört evtl. zum alten Gerät
-            g_opaqueBlend = nullptr;
-        }
-
-        D3D11_TEXTURE2D_DESC desc{};
-        desc.Width = frame.width;
-        desc.Height = frame.height;
-        desc.MipLevels = 1;
-        desc.ArraySize = 1;
-        desc.Format = frame.format;
-        desc.SampleDesc.Count = 1;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        if (FAILED(frame.device->CreateTexture2D(&desc, nullptr, &m_texture)))
-            return false;
-
-        D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc{};
-        viewDesc.Format = ReadableFormat(frame.format);
-        viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
-        viewDesc.Texture2D.MipLevels = 1;
-        if (FAILED(frame.device->CreateShaderResourceView(m_texture, &viewDesc, &m_view)))
-        {
-            ReleaseTexture();
-            return false;
-        }
-
-        m_width = frame.width;
-        m_height = frame.height;
-        m_format = frame.format;
-        m_device = frame.device;
-        return true;
+    void Zoom::OnDisabledFrame()
+    {
+        g_fovDivisor = 1.0f;
+        m_current = 1.0f;
+        m_progress = 0.0f;
+        m_hasImage = false;
+        State().zoomCameraSmoothing = 0.0f;
+        State().zoomCameraRamp = 0.0f;
+        State().zoomSensitivity = 1.0f;
     }
 
     void Zoom::OnFrameStart(const render::FrameContext& frame)
@@ -107,20 +135,60 @@ namespace bc::mods
         const bool holding = !state.menuOpen && input::IsKeyDown(m_key);
         state.zoomActive = holding;
 
+        // Neu gedrückt: auf die Startstärke zurück (wenn eingestellt).
+        if (holding && !m_wasHolding && m_resetOnPress)
+        {
+            m_factor = m_startFactor;
+            if (m_progress < 0.01f)
+                m_shown = m_factor; // war ganz rausgezoomt: direkt übernehmen
+        }
+        m_wasHolding = holding;
+
         if (holding)
             m_factor = std::clamp(m_factor + input::ConsumeWheelDelta() * 0.5f, 1.5f, 15.0f);
         else
             input::ConsumeWheelDelta();
 
-        // Weiche Animation hin zur Zielstärke.
-        const float target = holding ? m_factor : 1.0f;
-        if (m_smooth)
-            m_current += (target - m_current) * std::min(1.0f, ImGui::GetIO().DeltaTime * 14.0f);
+        const float dt = std::clamp(ImGui::GetIO().DeltaTime, 0.0f, 0.1f);
+
+        // Mausrad-Änderungen weich übernehmen.
+        m_shown += (m_factor - m_shown) * std::min(1.0f, dt * 12.0f);
+
+        // Übergang: gleichmäßig über die eingestellte Dauer, sanft am Anfang und Ende.
+        const float duration = holding ? m_durationIn : (m_sameDuration ? m_durationIn : m_durationOut);
+        if (duration < 0.01f)
+            m_progress = holding ? 1.0f : 0.0f;
         else
-            m_current = target;
+        {
+            const float step = dt / duration;
+            m_progress = std::clamp(m_progress + (holding ? step : -step), 0.0f, 1.0f);
+        }
+        const float eased = m_progress * m_progress * (3.0f - 2.0f * m_progress);
+        m_current = std::pow(m_shown, eased); // im Verhältnis gleichmäßig
+
+        // Kamera beim Zoomen (wirkt nur, solange die Taste gehalten wird).
+        // Glättung 1 = gleitet kurz nach (12/s), 10 = gleitet lange nach (1.5/s).
+        // Anlauf 0 = sofort, 1 = fast sofort (30/s), 10 = sehr sanft (2/s).
+        state.zoomCameraSmoothing =
+            m_cinematic ? 12.0f * std::pow(1.5f / 12.0f, (m_cinematicSmoothness - 1) / 9.0f) : 0.0f;
+        state.zoomCameraRamp =
+            (m_cinematic && m_cinematicRamp > 0) ? 30.0f * std::pow(2.0f / 30.0f, (m_cinematicRamp - 1) / 9.0f)
+                                                 : 0.0f;
+        state.zoomSensitivity =
+            m_relativeSensitivity ? std::pow(1.0f / std::max(1.0f, m_current), m_sensitivityStrength / 100.0f)
+                                  : 1.0f;
 
         m_hasImage = false;
-        if (m_current < 1.01f || !EnsureTexture(frame))
+
+        if (UsesFov())
+        {
+            g_fovDivisor = m_current < 1.01f ? 1.0f : m_current;
+            return;
+        }
+        g_fovDivisor = 1.0f;
+
+        // --- Lupe ---
+        if (m_current < 1.01f)
             return;
 
         // Ausschnitt in der Bildmitte, 1/Stärke so groß wie das Bild.
@@ -133,7 +201,8 @@ namespace bc::mods
         box.bottom = box.top + regionHeight;
         box.back = 1;
 
-        frame.context->CopySubresourceRegion(m_texture, 0, 0, 0, 0, frame.backBuffer, 0, &box);
+        if (!m_copy.Capture(frame, &box))
+            return;
         m_uvX = static_cast<float>(regionWidth) / frame.width;
         m_uvY = static_cast<float>(regionHeight) / frame.height;
         m_hasImage = true;
@@ -141,44 +210,72 @@ namespace bc::mods
 
     void Zoom::OnRender()
     {
-        if (!m_hasImage)
-            return;
-
-        // Hintergrund-Ebene: liegt unter allen anderen Overlays und dem Menü.
-        ImDrawList* draw = ImGui::GetBackgroundDrawList();
-        const ImVec2 size = ImGui::GetIO().DisplaySize;
-        draw->AddCallback(&SetOpaqueBlend, nullptr);
-        draw->AddImage(ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(m_view))), ImVec2(0, 0),
-                       size, ImVec2(0, 0), ImVec2(m_uvX, m_uvY));
-        draw->AddCallback(ImGui::GetPlatformIO().DrawCallback_ResetRenderState, nullptr);
+        if (m_hasImage)
+            render::DrawGameImage(m_copy.Texture(), ImVec2(m_uvX, m_uvY));
     }
 
     void Zoom::OnSettings()
     {
-        ImGui::SliderFloat("Stärke", &m_factor, 1.5f, 15.0f, "%.1fx");
-        ImGui::Checkbox("Weich zoomen", &m_smooth);
+        ui::ToggleRow("Jedes Mal mit gleicher Stärke starten", &m_resetOnPress);
+        if (m_resetOnPress)
+        {
+            ImGui::SliderFloat("Startstärke", &m_startFactor, 1.5f, 15.0f, "%.1fx");
+            ImGui::TextDisabled("Mausrad ändert die Stärke nur bis zum Loslassen.");
+        }
+        else
+        {
+            ImGui::SliderFloat("Stärke", &m_factor, 1.5f, 15.0f, "%.1fx");
+            ImGui::TextDisabled("Die mit dem Mausrad eingestellte Stärke bleibt fürs nächste Mal.");
+        }
+        ui::KeybindButton("zoomkey", &m_key);
 
-        ImGui::Text("Taste: %s", ui::KeyName(m_key).c_str());
-        ImGui::SameLine();
-        if (m_waitingForKey)
+        ImGui::Spacing();
+        ImGui::SeparatorText("Übergang");
+        ImGui::SliderFloat("Dauer Reinzoomen", &m_durationIn, 0.0f, 2.0f, m_durationIn < 0.01f ? "sofort" : "%.2f s");
+        ui::ToggleRow("Beim Loslassen gleiche Dauer", &m_sameDuration);
+        if (!m_sameDuration)
+            ImGui::SliderFloat("Dauer Rauszoomen", &m_durationOut, 0.0f, 2.0f,
+                               m_durationOut < 0.01f ? "sofort" : "%.2f s");
+
+        ImGui::Spacing();
+        ImGui::SeparatorText("Kamera beim Zoomen");
+        ui::ToggleRow("Custom Cinematic Effect", &m_cinematic);
+        if (m_cinematic)
         {
-            ImGui::TextDisabled("Drücke eine Taste …");
-            for (int key = 0x08; key <= 0xFE; ++key)
-            {
-                if (key == VK_LBUTTON || key == VK_RBUTTON || key == VK_ESCAPE || key == State().menuKey)
-                    continue;
-                if (GetAsyncKeyState(key) & 0x8000)
-                {
-                    m_key = key;
-                    m_waitingForKey = false;
-                    break;
-                }
-            }
+            ImGui::Indent();
+            ImGui::SliderInt("Nachgleiten", &m_cinematicSmoothness, 1, 10);
+            ImGui::SliderInt("Sanfter Anlauf", &m_cinematicRamp, 0, 10);
+            ImGui::TextDisabled("Kamera läuft sanft an und gleitet nach einer Mausbewegung langsam aus.");
+            ImGui::Unindent();
         }
-        else if (ImGui::SmallButton("Ändern##zoomkey"))
+        ui::ToggleRow("Mausempfindlichkeit an Zoom anpassen", &m_relativeSensitivity);
+        if (m_relativeSensitivity)
         {
-            m_waitingForKey = true;
+            ImGui::Indent();
+            ImGui::SliderInt("Anpassung", &m_sensitivityStrength, 10, 100, "%d %%");
+            ImGui::Unindent();
         }
+        if (m_cinematic || m_relativeSensitivity)
+            ImGui::TextDisabled("Wirkt nur, solange die Zoom-Taste gehalten wird.");
+
+        ImGui::Spacing();
+        const char* modes[] = {"Automatisch (echter Zoom, wenn möglich)", "Immer Lupe"};
+        ImGui::SetNextItemWidth(320.0f);
+        ImGui::Combo("Art", &m_mode, modes, 2);
+
+        if (UsesFov())
+        {
+            ImGui::TextColored(ui::Accent(), "Aktiv: echter Zoom über das Sichtfeld.");
+            if (game::discovery::IsActive(game::discovery::Target::FieldOfView))
+                ImGui::TextDisabled("%s", game::discovery::Message(game::discovery::Target::FieldOfView).c_str());
+        }
+        else if (m_mode == Automatic)
+        {
+            ImGui::TextDisabled("Aktiv: Lupe. Echter Zoom ist für diese Minecraft-Version noch nicht gefunden.");
+            ui::DiscoveryPanel(game::discovery::Target::FieldOfView, "Sichtfeld");
+        }
+        else
+            ImGui::TextDisabled("Aktiv: Lupe.");
     }
 
     void Zoom::Load(const Config& config)
@@ -186,7 +283,20 @@ namespace bc::mods
         Mod::Load(config);
         m_key = config.GetInt(Key("key"), 'C');
         m_factor = std::clamp(config.GetFloat(Key("factor"), 4.0f), 1.5f, 15.0f);
-        m_smooth = config.GetBool(Key("smooth"), true);
+        // Ältere Einstellung "smooth" (an/aus): aus = sofort.
+        const float defaultDuration = config.GetBool(Key("smooth"), true) ? 0.25f : 0.0f;
+        m_durationIn = std::clamp(config.GetFloat(Key("durationIn"), defaultDuration), 0.0f, 2.0f);
+        m_sameDuration = config.GetBool(Key("sameDuration"), true);
+        m_durationOut = std::clamp(config.GetFloat(Key("durationOut"), m_durationIn), 0.0f, 2.0f);
+        m_cinematic = config.GetBool(Key("cinematic"), false);
+        m_cinematicSmoothness = std::clamp(config.GetInt(Key("cinematicSmoothness"), 5), 1, 10);
+        m_cinematicRamp = std::clamp(config.GetInt(Key("cinematicRamp"), 5), 0, 10);
+        m_relativeSensitivity = config.GetBool(Key("relativeSensitivity"), false);
+        m_sensitivityStrength = std::clamp(config.GetInt(Key("sensitivityStrength"), 100), 10, 100);
+        m_resetOnPress = config.GetBool(Key("resetOnPress"), true);
+        m_startFactor = std::clamp(config.GetFloat(Key("startFactor"), m_factor), 1.5f, 15.0f);
+        m_shown = m_factor;
+        m_mode = std::clamp(config.GetInt(Key("mode"), Automatic), 0, 1);
     }
 
     void Zoom::Save(Config& config) const
@@ -194,6 +304,17 @@ namespace bc::mods
         Mod::Save(config);
         config.SetInt(Key("key"), m_key);
         config.SetFloat(Key("factor"), m_factor);
-        config.SetBool(Key("smooth"), m_smooth);
+        config.SetBool(Key("resetOnPress"), m_resetOnPress);
+        config.SetFloat(Key("startFactor"), m_startFactor);
+        config.SetBool(Key("smooth"), m_durationIn >= 0.01f);
+        config.SetFloat(Key("durationIn"), m_durationIn);
+        config.SetBool(Key("sameDuration"), m_sameDuration);
+        config.SetFloat(Key("durationOut"), m_durationOut);
+        config.SetBool(Key("cinematic"), m_cinematic);
+        config.SetInt(Key("cinematicSmoothness"), m_cinematicSmoothness);
+        config.SetInt(Key("cinematicRamp"), m_cinematicRamp);
+        config.SetBool(Key("relativeSensitivity"), m_relativeSensitivity);
+        config.SetInt(Key("sensitivityStrength"), m_sensitivityStrength);
+        config.SetInt(Key("mode"), m_mode);
     }
 }

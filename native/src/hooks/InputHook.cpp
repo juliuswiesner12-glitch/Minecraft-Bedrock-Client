@@ -2,6 +2,7 @@
 
 #include "core/Log.h"
 #include "core/State.h"
+#include "hooks/InputBlock.h"
 
 #include <MinHook.h>
 #include <imgui_impl_win32.h>
@@ -66,19 +67,37 @@ namespace bc::input
             case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK:
             case WM_XBUTTONDOWN: case WM_XBUTTONDBLCLK:
             case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
+            // Zeiger-Nachrichten (falls Minecraft die Maus so liest). "Losgelassen" bleibt erlaubt.
+            case WM_POINTERDOWN: case WM_POINTERUPDATE:
+            case WM_POINTERWHEEL: case WM_POINTERHWHEEL:
                 return true;
             default:
                 return false;
             }
         }
 
-        void SetMenuOpen(bool open)
+        // Was Minecraft mit der Maus macht (für IsMouseCapturedByGame).
+        std::atomic<long long> g_lastGameCenterCursor{0}; // Zeitpunkt des letzten SetCursorPos
+        std::atomic<bool> g_gameClipsCursor{false};        // letzter ClipCursor mit Rechteck?
+
+        long long NowMs()
         {
-            State().menuOpen = open;
-            OnMenuToggled(open);
-            if (!open)
-                State().saveRequested = true; // Beim Schließen alles speichern.
+            return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
         }
+
+        bool InsideMenuButton(LPARAM lParam)
+        {
+            auto& state = State();
+            if (!state.menuButtonVisible)
+                return false;
+            const int x = static_cast<short>(LOWORD(lParam));
+            const int y = static_cast<short>(HIWORD(lParam));
+            return x >= state.menuButtonLeft && x < state.menuButtonRight && y >= state.menuButtonTop &&
+                   y < state.menuButtonBottom;
+        }
+
+        // true, solange der Klick auf den Mods-Button noch nicht losgelassen wurde.
+        bool g_swallowNextLeftUp = false;
 
         // ------------------------------------------------------------------
         // Fenster-Nachrichten von Minecraft.
@@ -119,6 +138,19 @@ namespace bc::input
                 }
             }
 
+            // Klick auf den Button "Mods" im Start-/Pause-Menü.
+            if (!state.menuOpen && message == WM_LBUTTONDOWN && InsideMenuButton(lParam))
+            {
+                g_swallowNextLeftUp = true;
+                SetMenuOpen(true);
+                return 0;
+            }
+            if (message == WM_LBUTTONUP && g_swallowNextLeftUp)
+            {
+                g_swallowNextLeftUp = false;
+                return 0;
+            }
+
             if (state.menuOpen)
             {
                 // Für ImGui merken. Verarbeitet wird im Zeichen-Thread (FlushToImGui).
@@ -134,6 +166,11 @@ namespace bc::input
                     return 0;
                 if (message == WM_INPUT)
                     return DefWindowProcW(window, message, wParam, lParam);
+            }
+            else if (state.zoomActive && (message == WM_POINTERWHEEL || message == WM_MOUSEHWHEEL ||
+                                          message == WM_POINTERHWHEEL))
+            {
+                return 0; // beim Zoomen gehört das Mausrad dem Zoom
             }
             else if (state.zoomActive && message == WM_MOUSEWHEEL)
             {
@@ -155,6 +192,18 @@ namespace bc::input
         // ------------------------------------------------------------------
         LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wParam, LPARAM lParam)
         {
+            // Zoom: Solange die Zoom-Taste gehalten wird, gehört das Mausrad nur dem Zoom.
+            // Hier (ganz am Anfang, vor Minecraft) verschlucken wir es, egal auf welchem
+            // Weg Minecraft das Mausrad sonst liest. So wechselt die Hotbar nicht mit.
+            if (code == HC_ACTION && (wParam == WM_MOUSEWHEEL || wParam == WM_MOUSEHWHEEL) &&
+                State().zoomActive && !State().menuOpen && IsGameFocused())
+            {
+                const auto* info = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
+                if (wParam == WM_MOUSEWHEEL)
+                    g_wheel += static_cast<short>(HIWORD(info->mouseData));
+                return 1;
+            }
+
             if (code == HC_ACTION && (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN))
             {
                 const auto* info = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
@@ -198,11 +247,14 @@ namespace bc::input
         // ------------------------------------------------------------------
         BOOL WINAPI HookedClipCursor(const RECT* rect)
         {
+            g_gameClipsCursor = rect != nullptr;
             return g_originalClipCursor(State().menuOpen ? nullptr : rect);
         }
 
         BOOL WINAPI HookedSetCursorPos(int x, int y)
         {
+            g_lastGameCenterCursor = NowMs();
+            NoteGameCursorPosition(x, y);
             if (State().menuOpen)
                 return TRUE;
             return g_originalSetCursorPos(x, y);
@@ -222,6 +274,9 @@ namespace bc::input
         g_self = self;
 
         std::thread(MouseHookThread).detach();
+
+        // Bei offenem Menü: Raw Input, Mauszeiger und Tastenabfragen fürs Spiel sperren.
+        InstallInputBlock(self);
 
         // Adresse direkt aus user32.dll holen, damit wir die echte Funktion erwischen,
         // die auch Minecraft aufruft.
@@ -266,6 +321,21 @@ namespace bc::input
     bool IsKeyDown(int virtualKey)
     {
         return IsGameFocused() && (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
+    }
+
+    void SetMenuOpen(bool open)
+    {
+        if (open)
+            OnMenuOpened(IsMouseCapturedByGame());
+        State().menuOpen = open;
+        OnMenuToggled(open);
+        if (!open)
+            State().saveRequested = true; // Beim Schließen alles speichern.
+    }
+
+    bool IsMouseCapturedByGame()
+    {
+        return g_gameClipsCursor.load() || NowMs() - g_lastGameCenterCursor.load() < 300;
     }
 
     int ClicksPerSecond(MouseButton button)

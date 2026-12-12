@@ -12,7 +12,7 @@ namespace bc::mods
         constexpr float Gap = 4.0f;
 
         // Zeichnet ein Tastenfeld an der aktuellen Cursor-Position und rückt weiter.
-        void KeyBox(const char* label, bool pressed, float width, float height = KeySize, const char* subLabel = nullptr)
+        void KeyBox(const char* label, bool pressed, float width, float height, const char* subLabel = nullptr)
         {
             const ImVec2 min = ImGui::GetCursorScreenPos();
             const ImVec2 max(min.x + width, min.y + height);
@@ -40,33 +40,36 @@ namespace bc::mods
 
     void Keystrokes::DrawHud()
     {
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Gap, Gap));
-        const float fullWidth = KeySize * 3 + Gap * 2;
+        // Größe aus "Aussehen" (HudMod) übernehmen.
+        const float keySize = KeySize * Scale();
+        const float gap = Gap * Scale();
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
+        const float fullWidth = keySize * 3 + gap * 2;
 
         // Obere Reihe: W in der Mitte.
-        ImGui::Dummy(ImVec2(KeySize, KeySize));
+        ImGui::Dummy(ImVec2(keySize, keySize));
         ImGui::SameLine();
-        KeyBox("W", input::IsKeyDown('W'), KeySize);
+        KeyBox("W", input::IsKeyDown('W'), keySize, keySize);
 
         // Mittlere Reihe: A S D.
-        KeyBox("A", input::IsKeyDown('A'), KeySize);
+        KeyBox("A", input::IsKeyDown('A'), keySize, keySize);
         ImGui::SameLine();
-        KeyBox("S", input::IsKeyDown('S'), KeySize);
+        KeyBox("S", input::IsKeyDown('S'), keySize, keySize);
         ImGui::SameLine();
-        KeyBox("D", input::IsKeyDown('D'), KeySize);
+        KeyBox("D", input::IsKeyDown('D'), keySize, keySize);
 
         if (m_showMouse)
         {
-            const float half = (fullWidth - Gap) * 0.5f;
+            const float half = (fullWidth - gap) * 0.5f;
             std::string left = m_showCps ? std::format("{} CPS", input::ClicksPerSecond(input::MouseButton::Left)) : "";
             std::string right = m_showCps ? std::format("{} CPS", input::ClicksPerSecond(input::MouseButton::Right)) : "";
-            KeyBox("LMB", input::IsKeyDown(VK_LBUTTON), half, KeySize, m_showCps ? left.c_str() : nullptr);
+            KeyBox("LMB", input::IsKeyDown(VK_LBUTTON), half, keySize, m_showCps ? left.c_str() : nullptr);
             ImGui::SameLine();
-            KeyBox("RMB", input::IsKeyDown(VK_RBUTTON), half, KeySize, m_showCps ? right.c_str() : nullptr);
+            KeyBox("RMB", input::IsKeyDown(VK_RBUTTON), half, keySize, m_showCps ? right.c_str() : nullptr);
         }
 
         if (m_showSpace)
-            KeyBox("_____", input::IsKeyDown(VK_SPACE), fullWidth, KeySize * 0.6f);
+            KeyBox("_____", input::IsKeyDown(VK_SPACE), fullWidth, keySize * 0.6f);
 
         ImGui::PopStyleVar();
     }

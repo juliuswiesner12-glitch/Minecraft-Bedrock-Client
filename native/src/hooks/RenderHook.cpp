@@ -15,9 +15,12 @@
 // Deshalb übersteht sie Minecraft-Updates in der Regel.
 // ===========================================================================
 #include "hooks/RenderHook.h"
+#include "hooks/GameInputHook.h"
 
 #include "core/Log.h"
 #include "core/State.h"
+#include "game/GameHooks.h"
+#include "game/OptionDiscovery.h"
 #include "hooks/InputHook.h"
 #include "mods/ModManager.h"
 #include "ui/ModMenu.h"
@@ -342,6 +345,10 @@ namespace bc::render
 
             if (State().saveRequested.exchange(false))
                 mods::Manager().Save();
+
+            game::Tick();
+            game::discovery::Tick();
+            input::TickGameInputHook();
         }
 
         void SafeRenderFrame(IDXGISwapChain* swapChain)

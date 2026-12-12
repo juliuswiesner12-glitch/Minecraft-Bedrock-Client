@@ -84,9 +84,11 @@ BedrockClient.sln
 │       ├── dllmain.cpp                Einstiegspunkt: startet die Einrichtung in einem eigenen Thread
 │       ├── core/                      Log, Einstellungsdatei (mods.cfg), Pfade, gemeinsamer Zustand
 │       ├── hooks/RenderHook.cpp       Hängt sich in DirectX "Bild anzeigen" (Present) und zeichnet das Overlay
+│       ├── game/                      Hooks in Minecraft-Interna: Signatursuche, Version, Absturzschutz
 │       ├── hooks/InputHook.cpp        Taste K, Maus fürs Menü, Klick-Zähler für CPS
 │       ├── mods/                      Mod-Basisklasse, ModManager und die einzelnen Mods
-│       └── ui/                        Mod-Menü und Design (Farben wie in der App)
+│       ├── render/                    Spielbild kopieren und mit Effekten zeichnen (Lupe, Aufhellung, Farbfilter)
+│       └── ui/                        Mod-Menü mit Seitenleiste, Bedienelemente, Design
 │
 └── tests/
     └── BedrockClient.Core.Tests/          xUnit-Tests für Navigation, Einstellungen, Farben, Module, Konten, Premium
@@ -269,22 +271,66 @@ mit Mods wie Keystrokes, CPS-Anzeige, FPS-Anzeige und Zoom.
 | **Startablauf in Core** | `GameLauncher` kennt nur Schnittstellen (`IGameProcessHost`, `IModInjector`). So ist er mit Unit-Tests prüfbar – ohne Windows und ohne Minecraft. |
 | **Einstellungen in `mods.cfg`** | Einfache Textdatei unter `%AppData%\BedrockClient\`. Die DLL braucht dafür keine JSON-Bibliothek. |
 
+#### Das Mod-Menü
+
+Taste **K** (änderbar) oder der Button **„Mods“** im Start-/Pause-Menü öffnet das Menü. Links eine
+Seitenleiste mit allen Mods, nach Gruppen sortiert (Anzeige, Grafik, Komfort) und durchsuchbar; ein grüner
+Punkt zeigt, welche Mods an sind. Rechts stehen nur die Einstellungen der gewählten Mod. Die Seite
+**Allgemein** enthält Menü-Taste, den Hauptschalter für Spiel-Hooks und deren Status.
+
 #### Die Mods
 
-| Mod | Was er macht | Wie |
-|---|---|---|
-| **Keystrokes** | Zeigt W/A/S/D, Leertaste und Maustasten (mit CPS) | liest den Tastenzustand, nur wenn Minecraft aktiv ist |
-| **CPS-Anzeige** | Klicks pro Sekunde links/rechts | zählt echte Mausklicks; simulierte Klicks (Autoclicker) zählen absichtlich nicht |
-| **FPS-Anzeige** | Bilder pro Sekunde | misst ImGui ohnehin |
-| **Zoom** | `C` halten, Mausrad ändert die Stärke | "Lupe": vergrößert die Bildmitte. Ein echter FOV-Zoom bräuchte Hooks in Minecraft-Interna, die bei jedem Update kaputtgehen – kommt evtl. später. |
+| Mod | Gruppe | Was er macht | Wie |
+|---|---|---|---|
+| **Keystrokes** | Anzeige | W/A/S/D, Leertaste und Maustasten (mit CPS) | liest den Tastenzustand, nur wenn Minecraft aktiv ist |
+| **CPS-Anzeige** | Anzeige | Klicks pro Sekunde links/rechts | zählt echte Mausklicks; simulierte Klicks (Autoclicker) zählen absichtlich nicht |
+| **FPS-Anzeige** | Anzeige | Bilder pro Sekunde | misst ImGui ohnehin |
+| **Uhrzeit** | Anzeige | Uhrzeit des PCs (24h/12h, optional Sekunden) | Windows-Uhr |
+| **Spielzeit** | Anzeige | Wie lange Minecraft schon läuft, zurücksetzbar | eigene Stoppuhr |
+| **Fullbright** | Grafik | Alles hell, auch in Höhlen und nachts | Spiel-Helligkeit per Hook, sonst Bildaufhellung (siehe unten) |
+| **Zoom** | Grafik | `C` halten, Mausrad ändert die Stärke (die Hotbar wechselt dabei nicht). Optional startet jedes Zoomen mit einer festen Stärke | echter FOV-Zoom per Hook, sonst Lupe (siehe unten). Übergangsdauer einstellbar (Rein- und Rauszoomen getrennt), optional „Custom Cinematic Effect“ (Kamera läuft sanft an und gleitet nach) und an den Zoom angepasste Mausempfindlichkeit (ähnlich Zoomify) |
+| **Fadenkreuz** | Grafik | Eigenes Fadenkreuz (Kreuz, Punkt, Kreis, Farbe, Rand) | Overlay in der Bildschirmmitte, nur während man spielt |
+| **Farbfilter** | Grafik | Sättigung und Kontrast | Shader auf dem fertigen Spielbild |
+| **Menü-Button** | Komfort | Button „Mods“ im Start-/Pause-Menü | erkennt Menüs daran, dass Minecraft die Maus freigibt |
 
-Alle HUD-Anzeigen kann man bei offenem Menü mit der Maus verschieben. Positionen und Schalter werden gespeichert.
+Alle Anzeige-Mods kann man bei offenem Menü mit der Maus verschieben und unter **Aussehen** in Größe,
+Textfarbe und Hintergrund anpassen. Alles wird in `mods.cfg` gespeichert.
+
+#### Hooks in Minecraft-Interna (Fullbright, FOV-Zoom)
+
+Menü und fast alle Mods hängen nur an DirectX und Windows und überstehen Updates. **Fullbright** und
+**echter Zoom** brauchen dagegen Funktionen *in* Minecraft (`Options::getGamma`, `LevelRendererPlayer::getFov`).
+Die findet `native/src/game/Signatures.cpp` über *Signaturen* (Byte-Muster im Programmcode). Weil sich die mit
+Updates ändern, ist alles auf „lieber aus als Absturz“ ausgelegt:
+
+1. **Nur eindeutige Treffer:** Passt ein Muster nicht genau einmal, wird der Hook nicht gesetzt. Der Mod nutzt
+   dann seinen Ersatzweg (Fullbright → Bildaufhellung, Zoom → Lupe).
+2. **Plausibilitätsprüfung:** Liefert die Funktion Werte, die nicht stimmen können (z. B. Sichtfeld 5000°),
+   schaltet sich der Hook sofort ab und reicht nur noch das Original durch.
+3. **Absturzschutz:** Stürzt Minecraft kurz nach dem Aktivieren der Hooks ab, startet es beim nächsten Mal
+   einmalig ohne sie (`gamehooks.pending` in `%AppData%\BedrockClient\`).
+4. **Hauptschalter:** Menü → Allgemein → „Spiel-Hooks verwenden“ (gilt ab dem nächsten Start).
+
+**Automatische Erkennung** (`native/src/game/OptionDiscovery.cpp`): Passen die eingebauten Muster nicht (z. B. bei
+1.26.70), bieten Fullbright und Zoom in ihren Einstellungen „Erkennung starten“ an. Man schiebt dann in Minecraft
+unter Einstellungen > Video den Regler *Helligkeit* bzw. *Sichtfeld* einmal ganz nach links und rechts. Der Client
+beobachtet alle Einstellungs-Getter (ohne etwas zu verändern), erkennt den einen, der sich passend bewegt, nutzt ihn
+sofort und speichert sein Muster in `signatures.cfg`. Passen mehrere, rät er nicht, sondern bricht ab.
+
+Status und Minecraft-Version stehen im Menü unter **Allgemein** und in `mods.log`. Nach einem Minecraft-Update
+kann man neue Muster ohne neu zu bauen in `%AppData%\BedrockClient\signatures.cfg` eintragen:
+
+```
+# Name=Muster  (? = beliebiges Byte). Wird vor den eingebauten Mustern probiert.
+Options::getGamma=48 83 EC 28 48 8B 01 48 8D 54 24 30 41 B8 36 00 00 00
+```
 
 #### Was (noch) nicht geht und warum
 
-- **Buttons im Pause- und Startmenü:** Dafür muss man sich in Minecrafts eigene Menü-Oberfläche einhängen.
-  Die Stellen dafür ändern sich mit Updates. Das ist ein eigener, späterer Schritt. Bis dahin: Taste **K**.
-- **Fullbright:** Braucht ebenfalls einen Hook in Minecraft-Interna (Helligkeitswert). Später, zusammen mit FOV-Zoom.
+- **Button nur im Pause-/Startmenü:** Der Menü-Button erscheint auch im Inventar und Chat, weil wir ohne
+  Minecraft-Interna nicht wissen, welches Menü offen ist. Genauer ginge es nur mit weiteren Hooks.
+- **Minecrafts eigenes Fadenkreuz ausblenden:** bräuchte Hooks; ein Ressourcenpaket kann es ausblenden.
+- **Koordinaten, Rüstungs-/Pfeilanzeige, Ping:** brauchen Daten aus dem Spiel bzw. Netzwerk, also Hooks.
 - **Replay-Mod:** Sehr großes Projekt (Aufnahme der Spielwelt), nicht Teil dieses Schritts.
 - **Taste K im Chat:** Die DLL weiß noch nicht, ob der Chat offen ist. Wer im Chat oft "k" tippt, stellt die
   Menü-Taste im Menü um (z. B. auf Einfg oder Rechte Umschalt-Taste).
@@ -366,14 +412,16 @@ Die Mod-DLL ist C++ und wird mit **CMake** und dem **MSVC-Compiler** gebaut.
 2. In `native/src/mods/ModManager.cpp` in `CreateMods()` eine Zeile ergänzen.
 3. Die `.cpp`-Datei in `native/CMakeLists.txt` bei `add_library(BedrockClientMods ...)` eintragen.
 
-Das Menü zeigt den Mod automatisch mit Schalter an; Ein/Aus und HUD-Position werden gespeichert.
+Das Menü zeigt den Mod automatisch in der Seitenleiste an (Gruppe über `GetCategory()`); Ein/Aus,
+HUD-Position und -Aussehen werden gespeichert. Braucht der Mod eine Funktion in Minecraft, legt er den Hook in
+`InstallHooks()` über `game::CreateHook(...)` an (Vorlage: `Fullbright.cpp`) und hat immer einen Ersatzweg.
+Gemeinsame Bedienelemente (Schalter, Tastenbelegung, Farbwähler) liegen in `native/src/ui/Widgets.h`.
 
 ---
 
 ## Ideen für die nächsten Schritte
 
-- Mod-Menü-Buttons im Pause- und Startmenü von Minecraft
-- FOV-Zoom und Fullbright (brauchen Hooks in Minecraft-Interna, siehe Abschnitt 12)
+- Menü-Button nur im Pause-/Startmenü (Bildschirmname per Hook erkennen)
 - Mods direkt in der App ein-/ausschalten (gemeinsame `mods.cfg`)
 - Mehrsprachigkeit (Deutsch/Englisch) über Ressourcen-Dateien
 - Echten Konto-Server und Zahlungsanbieter anbinden (siehe Abschnitt 11)
