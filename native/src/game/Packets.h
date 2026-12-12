@@ -23,9 +23,9 @@ namespace bc::game::packets
     //      so, wie es über das Netz geht. Dafür brauchen wir einen "BinaryStream"
     //      von Minecraft; dessen Bauplan finden wir über einen Fehlertext im Spiel.
     //
-    //   4. Fürs Senden hängen wir die write-Funktion einzelner Paketarten ein
-    //      (siehe kObservedSentIds). Sie schreibt das Paket in den Sende-Puffer;
-    //      wir lesen danach ab, was dazugekommen ist.
+    //   4. Fürs Senden hängen wir LoopbackPacketSender::send und ::sendToServer
+    //      ein (gefunden über die Typ-Information der Klasse). Dort bekommen wir
+    //      das Paket-Objekt, bevor es losgeht, und wandeln es wie in 3. um.
     //
     // Wichtig: Die Hooks LESEN nur. Jedes Paket wird unverändert an Minecraft
     // weitergegeben, es wird nichts blockiert, verändert oder zusätzlich gesendet.
@@ -45,14 +45,12 @@ namespace bc::game::packets
         const void* receiverType = nullptr; // Wer empfängt? (Bauplan des Empfängers, unterscheidet Spiel und eingebauten Server)
     };
 
-    // Ein Paket, das das Spiel gerade in Bytes umwandelt, um es an einen fremden Server zu SENDEN.
-    // (Im Einzelspieler gehen Pakete ohne Umwandlung an den eingebauten Server; die sieht man als Received.)
+    // Ein Paket, das das Spiel gerade SENDET (an einen fremden Server oder den eingebauten), schon in Bytes.
     struct Sent
     {
         int id = 0;                 // Paketnummer, z. B. 144 = PlayerAuthInput
         const char* data = nullptr; // Inhalt ohne Paket-Kopf, nur während des Aufrufs gültig
         size_t size = 0;
-        bool mayHaveHeader = false; // über write(stream, ctx) gelesen: evtl. steht der Paket-Kopf davor
     };
 
     // Pakete, deren Senden wir mitlesen (Replay: eigene Bewegung, Schläge, Gegenstand in der Hand, Bauen).

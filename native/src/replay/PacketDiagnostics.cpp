@@ -40,12 +40,9 @@ namespace bc::replay::diagnostics
         constexpr int kSubChunk = 174;
         constexpr int kLogin = 1;
 
-        // Empfänger-Nummer in packets-raw.bin für Pakete, die das Spiel an einen fremden Server SENDET.
+        // Empfänger-Nummer in packets-raw.bin für Pakete, die das Spiel SENDET.
         // (Gegenstück: RawCapture.SentByGameReceiver im Kairo Client.)
         constexpr uint8_t kSentByGame = 0x80;
-        // Dasselbe, aber über write(stream, ctx) gelesen: Vielleicht steht der Paket-Kopf noch davor.
-        constexpr uint8_t kSentByGameMaybeHeader = 0x81;
-        std::atomic<uint64_t> g_sentWithContext{0};
 
         // Rohdaten nur für die ersten Minuten, damit die Datei nicht riesig wird.
         constexpr uint64_t kRawByteLimit = 300ull * 1024 * 1024;
@@ -63,7 +60,7 @@ namespace bc::replay::diagnostics
         };
 
         std::array<Receiver, kMaxReceivers> g_receivers;
-        Receiver g_sent; // vom Spiel gesendet (nur bei fremden Servern)
+        Receiver g_sent; // vom Spiel gesendet
         std::atomic<Status> g_status{Status::Idle};
         std::mutex g_messageMutex;
         std::string g_message;
@@ -159,7 +156,7 @@ namespace bc::replay::diagnostics
             AppendRaw(static_cast<uint8_t>(index), received.id, buffer.data(), keep);
         }
 
-        // Läuft im Thread von Minecraft, der das Paket gerade sendet (nur bei fremden Servern).
+        // Läuft im Thread von Minecraft, der das Paket gerade sendet.
         void ObserveSent(const game::packets::Sent& sent)
         {
             if (g_status.load(std::memory_order_relaxed) != Status::Running)
@@ -168,9 +165,7 @@ namespace bc::replay::diagnostics
                 return;
             g_sent.counts[sent.id].fetch_add(1, std::memory_order_relaxed);
             g_sent.bytes[sent.id].fetch_add(sent.size, std::memory_order_relaxed);
-            if (sent.mayHaveHeader)
-                g_sentWithContext.fetch_add(1, std::memory_order_relaxed);
-            AppendRaw(sent.mayHaveHeader ? kSentByGameMaybeHeader : kSentByGame, sent.id, sent.data, sent.size);
+            AppendRaw(kSentByGame, sent.id, sent.data, sent.size);
         }
 
         // Datensatz für packets-raw.bin anhängen (wird im Hintergrund geschrieben).
@@ -275,8 +270,7 @@ namespace bc::replay::diagnostics
                     count += g_sent.counts[id].load();
                     bytes += g_sent.bytes[id].load();
                 }
-                text += std::format("Vom Spiel gesendet (nur auf fremden Servern): {} Pakete, {} (davon über write(ctx): {})\n",
-                                    count, Megabytes(bytes), g_sentWithContext.load());
+                text += std::format("Vom Spiel gesendet: {} Pakete, {}\n", count, Megabytes(bytes));
                 text += game::packets::SendStatistics();
                 for (const int id : game::packets::kObservedSentIds)
                     text += std::format("  {:>4}  {:<44} {:>9}\n", id, game::packets::Name(id), g_sent.counts[id].load());
@@ -335,7 +329,6 @@ namespace bc::replay::diagnostics
                 for (auto& f : receiver.failures)
                     f = 0;
             }
-            g_sentWithContext = 0;
             for (auto& c : g_sent.counts)
                 c = 0;
             for (auto& b : g_sent.bytes)

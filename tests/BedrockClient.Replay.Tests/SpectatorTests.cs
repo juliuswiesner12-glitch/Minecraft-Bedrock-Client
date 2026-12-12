@@ -190,23 +190,6 @@ public class SpectatorTests
         Assert.Single(script.Entries, e => e.Packet.Id == PacketIds.AddPlayer);
     }
 
-    [Fact]
-    public void Sent_packet_read_with_header_loses_the_header()
-    {
-        var input = InputBody(new Vector3(1, 2, 3));
-        var withHeader = new byte[] { 0x90, 0x01 }.Concat(input).ToArray(); // 144 als VarInt
-
-        var capture = RawCapture.Parse(new CaptureBuilder()
-            .Add(1, 0, PacketIds.StartGame, StartGame())
-            .Add(2, RawCapture.SentByGameMaybeHeaderReceiver, PacketIds.PlayerAuthInput, withHeader)
-            .Add(3, RawCapture.SentByGameMaybeHeaderReceiver, PacketIds.PlayerAuthInput, input)
-            .ToArray());
-
-        var sent = capture.Packets.Where(capture.IsSentByGame).ToList();
-        Assert.All(sent, p => Assert.Equal(RawCapture.SentByGameReceiver, p.Receiver));
-        Assert.All(sent, p => Assert.Equal(input, p.Body.ToArray()));
-    }
-
     // ------------------------------------------------------------------ Testdaten
 
     private static ReadOnlyMemory<byte> Single(ReplayScript script, int id) =>

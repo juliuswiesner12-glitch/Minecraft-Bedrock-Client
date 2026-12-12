@@ -20,8 +20,8 @@ public sealed record CapturedPacket(uint TimeMs, byte Receiver, int Id, ReadOnly
 /// je Paket: u32 Millisekunden, u8 Empfänger, u16 Paketnummer, u32 Länge, Inhalt
 /// </code>
 /// Im Einzelspieler gibt es zwei Empfänger: das Spiel selbst ("Client") und den eingebauten Server.
-/// Auf einem fremden Server gibt es nur das Spiel als Empfänger. Was das Spiel dort SENDET, steht mit der
-/// Empfänger-Nummer <see cref="SentByGameReceiver"/> in der Datei (ab Replay-Schritt 3).
+/// Auf einem fremden Server gibt es nur das Spiel als Empfänger. Was das Spiel SENDET, steht (ab Replay-Schritt 3)
+/// zusätzlich mit der Empfänger-Nummer <see cref="SentByGameReceiver"/> in der Datei.
 /// Abgespielt werden nur die Pakete, die das Spiel empfangen hat. Die gesendeten zeigen uns, wann das Spiel
 /// worauf gewartet hat und wie sich der Spieler bewegt hat.
 /// </remarks>
@@ -31,12 +31,6 @@ public sealed class RawCapture
 
     /// <summary>Empfänger-Nummer für Pakete, die das Spiel an einen fremden Server gesendet hat.</summary>
     public const byte SentByGameReceiver = 0x80;
-
-    /// <summary>
-    /// Wie <see cref="SentByGameReceiver"/>, aber an anderer Stelle im Spiel gelesen: Vielleicht steht der Paket-Kopf
-    /// (Paketnummer als VarInt) noch davor. Beim Laden wird er entfernt und das Paket zu <see cref="SentByGameReceiver"/>.
-    /// </summary>
-    public const byte SentByGameMaybeHeaderReceiver = 0x81;
 
     private RawCapture(IReadOnlyList<CapturedPacket> packets, byte? clientReceiver, bool truncated)
     {
@@ -52,14 +46,14 @@ public sealed class RawCapture
     public byte? ClientReceiver { get; }
 
     /// <summary>
-    /// Hat das Spiel dieses Paket gesendet? Auf Servern stehen solche Pakete unter <see cref="SentByGameReceiver"/>,
-    /// im Einzelspieler beim eingebauten Server (jeder Empfänger außer dem Spiel).
+    /// Hat das Spiel dieses Paket gesendet? Neuere Aufnahmen haben dafür <see cref="SentByGameReceiver"/>. In älteren
+    /// Einzelspieler-Aufnahmen steht es beim eingebauten Server (jeder Empfänger außer dem Spiel).
     /// </summary>
     public bool IsSentByGame(CapturedPacket packet) => HasServerSentPackets
         ? packet.Receiver == SentByGameReceiver
         : packet.Receiver != ClientReceiver;
 
-    /// <summary>Enthält die Aufnahme gesendete Pakete von einer Server-Verbindung (<see cref="SentByGameReceiver"/>)?</summary>
+    /// <summary>Enthält die Aufnahme gesendete Pakete unter <see cref="SentByGameReceiver"/>?</summary>
     public bool HasServerSentPackets => _hasServerSent ??= Packets.Any(p => p.Receiver == SentByGameReceiver);
 
     private bool? _hasServerSent;
@@ -77,7 +71,7 @@ public sealed class RawCapture
         {
             foreach (var packet in Packets)
             {
-                if (IsSentByGame(packet)
+                if (packet.Receiver != ClientReceiver
                     && packet.Id is PacketIds.RequestNetworkSettings or PacketIds.Login
                     && packet.Body.Length >= 4)
                 {
@@ -132,33 +126,11 @@ public sealed class RawCapture
                 truncated = true;
                 break;
             }
-            var body = data.Slice(offset, (int)length);
-            if (receiver == SentByGameMaybeHeaderReceiver)
-            {
-                body = WithoutHeader(id, body);
-                receiver = SentByGameReceiver;
-            }
-            packets.Add(new CapturedPacket(time, receiver, id, body));
+            packets.Add(new CapturedPacket(time, receiver, id, data.Slice(offset, (int)length)));
             offset += (int)length;
         }
 
         return new RawCapture(packets, FindClientReceiver(packets), truncated);
-    }
-
-    /// <summary>Entfernt den Paket-Kopf (VarInt, untere 10 Bit = Paketnummer), falls er vorne steht.</summary>
-    internal static ReadOnlyMemory<byte> WithoutHeader(int id, ReadOnlyMemory<byte> body)
-    {
-        var span = body.Span;
-        uint value = 0;
-        for (var i = 0; i < Math.Min(5, span.Length); i++)
-        {
-            value |= (uint)(span[i] & 0x7F) << (7 * i);
-            if ((span[i] & 0x80) == 0)
-            {
-                return (value & 0x3FF) == id ? body[(i + 1)..] : body;
-            }
-        }
-        return body;
     }
 
     /// <summary>Der Empfänger mit den meisten Paketen, die nur ein Server an das Spiel schickt.</summary>
