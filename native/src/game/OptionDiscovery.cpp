@@ -33,6 +33,9 @@ namespace bc::game::discovery
         };
 
         constexpr Family kFamilies[] = {
+            // 1.26.70 (Clang): sub rsp,38; Stack-Cookie; mov rax,[rcx]; mov rax,[rax+8]; lea rdx,[rsp+28]; mov r8d,ID
+            {"48 83 EC 38 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 30 48 8B 01 48 8B 40 08 48 8D 54 24 28 41 B8 ? ? 00 00 FF 15",
+             33},
             // 1.21.110 – 26.0 (und hoffentlich neuer): sub rsp,?; mov rax,[rcx]; lea rdx,[rsp+?]; mov r8d,ID
             {"48 83 EC ? 48 8B 01 48 8D 54 24 ? 41 B8 ? ? 00 00", 14},
             // ältere 1.21.x

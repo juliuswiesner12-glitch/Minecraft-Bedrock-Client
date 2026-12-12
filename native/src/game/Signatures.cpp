@@ -21,7 +21,8 @@ namespace bc::game
         // Quelle: öffentlich bekannte Muster aus der Bedrock-Modding-Szene
         // (u. a. das Open-Source-Projekt Flarial, flarialmc/dll-oss). Es sind
         // nur Byte-Muster aus Minecraft selbst, kein fremder Code.
-        // Sie stammen von Minecraft 1.21.1xx bis 26.0. Ob sie zur installierten
+        // Sie stammen von Minecraft 1.21.1xx bis 26.0, die für 1.26.70 direkt aus
+        // der Minecraft.Windows.exe (nur gelesen) ermittelt. Ob sie zur installierten
         // Version passen, zeigt erst der Test – deshalb die Prüfung "genau einmal".
         // -------------------------------------------------------------------
         const std::map<std::string, std::vector<std::string>>& BuiltIn()
@@ -30,6 +31,10 @@ namespace bc::game
                 // float Options::getGamma(Options*) – liefert die Helligkeit (0.0 – 1.0).
                 {"Options::getGamma",
                  {
+                     // 1.26.70 (mit Clang gebaut). Selbst aus Minecraft.Windows.exe ermittelt:
+                     // Einstellung Nr. 0x32 = "gfx_gamma".
+                     "48 83 EC 38 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 30 48 8B 01 48 8B 40 08 48 8D 54 24 28 41 B8 "
+                     "32 00 00 00 FF 15",
                      "48 83 EC 28 48 8B 01 48 8D 54 24 30 41 B8 36 00 00 00", // 1.21.130 – 26.0
                      "48 83 EC 28 48 8B 01 48 8D 54 24 30 41 B8 34 00 00 00", // 1.21.110 – 1.21.120
                  }},
@@ -37,6 +42,11 @@ namespace bc::game
                 // – liefert das Sichtfeld in Grad. Für die Hand wird sie mit genau 70 aufgerufen.
                 {"LevelRendererPlayer::getFov",
                  {
+                     // 1.26.70: erkennbar an den Konstanten 70/60/120/130 und Einstellung Nr. 0x2F
+                     // ("gfx_field_of_view"). Parameter: this, partialTicks (float), applyEffects (bool).
+                     "56 57 53 48 83 EC 60 44 0F 29 44 24 50 0F 29 7C 24 40 0F 29 74 24 30 44 89 C3 0F 28 F1 48 89 CE "
+                     "45 84 C0 0F 84 ? ? ? ? 48 8B 86 ? ? ? ? 48 8B 88 ? ? ? ? 48 8B 01 48 8B 80 ? ? ? ? 48 8D 54 24 ? "
+                     "41 B8 2F 00 00 00",
                      "4C 8B DC 53 48 83 EC ? 0F 29 74 24",                                   // 1.21.120 – 26.0
                      "48 8B ? 48 89 ? ? 48 89 ? ? 57 48 81 EC ? ? ? ? 0F 29 ? ? 0F 29 ? ? 44 0F ? ? ? 44 0F ? ? "
                      "? 48 8B ? ? ? ? ? 48 33 ? 48 89 ? ? ? 41 0F", // ältere 1.21.x
